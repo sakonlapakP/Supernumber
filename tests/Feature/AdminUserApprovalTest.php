@@ -379,6 +379,16 @@ class AdminUserApprovalTest extends TestCase
         ])->assertSessionHasErrors(['username']);
     }
 
+    public function test_role_options_only_include_active_admin_roles(): void
+    {
+        $this->assertSame([
+            User::ROLE_MANAGER,
+            User::ROLE_ADMIN,
+            User::ROLE_STAFF,
+            User::ROLE_DOCUMENT_OFFICER,
+        ], User::roleOptions());
+    }
+
     private function managerSession(User $user): array
     {
         return [

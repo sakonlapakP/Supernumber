@@ -52,62 +52,7 @@ use Illuminate\Support\Facades\URL;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use App\Http\Controllers\PublicController;
-use App\Http\Controllers\SuntarapornBandController;
-use App\Http\Controllers\LikayLiveAtTheTheaterController;
 use Illuminate\Support\Facades\Route;
-
-// ─── Likay Live In The Theater Seating ───────────────────────────────────────
-Route::get('/LikayLiveAtTheTheater/view',  [LikayLiveAtTheTheaterController::class, 'publicView'])->name('likay.public');
-Route::get('/LikayLiveAtTheTheater/login', [LikayLiveAtTheTheaterController::class, 'showLogin'])->name('likay.login');
-Route::post('/LikayLiveAtTheTheater/login', [LikayLiveAtTheTheaterController::class, 'doLogin'])->middleware('throttle:5,1')->name('likay.login.post');
-Route::post('/LikayLiveAtTheTheater/logout', [LikayLiveAtTheTheaterController::class, 'doLogout'])->name('likay.logout');
-Route::get('/LikayLiveAtTheTheater', [LikayLiveAtTheTheaterController::class, 'index'])->name('likay.index');
-Route::post('/LikayLiveAtTheTheater/book',     [LikayLiveAtTheTheaterController::class, 'bookSeat'])->name('likay.book');
-Route::post('/LikayLiveAtTheTheater/select',   [LikayLiveAtTheTheaterController::class, 'selectSeat'])->name('likay.select');
-Route::post('/LikayLiveAtTheTheater/deselect', [LikayLiveAtTheTheaterController::class, 'deselectSeat'])->name('likay.deselect');
-Route::post('/LikayLiveAtTheTheater/reset', [LikayLiveAtTheTheaterController::class, 'resetSeats'])->name('likay.reset');
-Route::get('/LikayLiveAtTheTheater/zones', [LikayLiveAtTheTheaterController::class, 'listZones'])->name('likay.zones.list');
-Route::post('/LikayLiveAtTheTheater/zones', [LikayLiveAtTheTheaterController::class, 'createZone'])->name('likay.zones.create');
-Route::put('/LikayLiveAtTheTheater/zones/{id}', [LikayLiveAtTheTheaterController::class, 'updateZone'])->name('likay.zones.update');
-Route::delete('/LikayLiveAtTheTheater/zones/{id}', [LikayLiveAtTheTheaterController::class, 'deleteZone'])->name('likay.zones.delete');
-Route::put('/LikayLiveAtTheTheater/row-zones', [LikayLiveAtTheTheaterController::class, 'updateRowZones'])->name('likay.row-zones.update');
-Route::get('/LikayLiveAtTheTheater/booking-info/{seatKey}', [LikayLiveAtTheTheaterController::class, 'bookingInfo'])->name('likay.booking-info');
-Route::get('/LikayLiveAtTheTheater/bookings', [LikayLiveAtTheTheaterController::class, 'bookingList'])->name('likay.bookings');
-Route::get('/LikayLiveAtTheTheater/history',  [LikayLiveAtTheTheaterController::class, 'history'])->name('likay.history');
-Route::get('/LikayLiveAtTheTheater/export',   [LikayLiveAtTheTheaterController::class, 'exportBookings'])->name('likay.export');
-Route::get('/LikayLiveAtTheTheater/export-data', [LikayLiveAtTheTheaterController::class, 'exportData'])->name('likay.export-data');
-Route::put('/LikayLiveAtTheTheater/booking/{id}',    [LikayLiveAtTheTheaterController::class, 'updateBooking'])->name('likay.update');
-Route::delete('/LikayLiveAtTheTheater/booking/{id}', [LikayLiveAtTheTheaterController::class, 'cancelBooking'])->name('likay.cancel');
-Route::post('/LikayLiveAtTheTheater/booking/{id}/mark-paid', [LikayLiveAtTheTheaterController::class, 'markPaid'])->name('likay.mark-paid');
-Route::post('/LikayLiveAtTheTheater/mark-sponsor',   [LikayLiveAtTheTheaterController::class, 'markSponsor'])->name('likay.sponsor.mark');
-Route::post('/LikayLiveAtTheTheater/unmark-sponsor', [LikayLiveAtTheTheaterController::class, 'unmarkSponsor'])->name('likay.sponsor.unmark');
-Route::get('/LikayLiveAtTheTheater/live-state',   [LikayLiveAtTheTheaterController::class, 'liveState'])->name('likay.live-state');
-
-// ─── Suntaraporn Band Concert Seating ────────────────────────────────────────
-Route::get('/SuntarapornBand/live-state', [SuntarapornBandController::class, 'liveState'])->name('suntaraporn.live-state');
-Route::get('/SuntarapornBand/view',  [SuntarapornBandController::class, 'publicView'])->name('suntaraporn.public');
-Route::get('/SuntarapornBand/login', [SuntarapornBandController::class, 'showLogin'])->name('suntaraporn.login');
-Route::post('/SuntarapornBand/login', [SuntarapornBandController::class, 'doLogin'])->middleware('throttle:5,1')->name('suntaraporn.login.post');
-Route::post('/SuntarapornBand/logout', [SuntarapornBandController::class, 'doLogout'])->name('suntaraporn.logout');
-Route::get('/SuntarapornBand', [SuntarapornBandController::class, 'index'])->name('suntaraporn.index');
-Route::post('/SuntarapornBand/book',     [SuntarapornBandController::class, 'bookSeat'])->name('suntaraporn.book');
-Route::post('/SuntarapornBand/select',   [SuntarapornBandController::class, 'selectSeat'])->name('suntaraporn.select');
-Route::post('/SuntarapornBand/deselect', [SuntarapornBandController::class, 'deselectSeat'])->name('suntaraporn.deselect');
-Route::post('/SuntarapornBand/reset', [SuntarapornBandController::class, 'resetSeats'])->name('suntaraporn.reset');
-Route::get('/SuntarapornBand/zones', [SuntarapornBandController::class, 'listZones'])->name('suntaraporn.zones.list');
-Route::post('/SuntarapornBand/zones', [SuntarapornBandController::class, 'createZone'])->name('suntaraporn.zones.create');
-Route::put('/SuntarapornBand/zones/{id}', [SuntarapornBandController::class, 'updateZone'])->name('suntaraporn.zones.update');
-Route::delete('/SuntarapornBand/zones/{id}', [SuntarapornBandController::class, 'deleteZone'])->name('suntaraporn.zones.delete');
-Route::put('/SuntarapornBand/row-zones', [SuntarapornBandController::class, 'updateRowZones'])->name('suntaraporn.row-zones.update');
-Route::get('/SuntarapornBand/booking-info/{seatKey}', [SuntarapornBandController::class, 'bookingInfo'])->name('suntaraporn.booking-info');
-Route::get('/SuntarapornBand/bookings', [SuntarapornBandController::class, 'bookingList'])->name('suntaraporn.bookings');
-Route::get('/SuntarapornBand/history',  [SuntarapornBandController::class, 'history'])->name('suntaraporn.history');
-Route::get('/SuntarapornBand/export',   [SuntarapornBandController::class, 'exportBookings'])->name('suntaraporn.export');
-Route::put('/SuntarapornBand/booking/{id}',    [SuntarapornBandController::class, 'updateBooking'])->name('suntaraporn.update');
-Route::delete('/SuntarapornBand/booking/{id}', [SuntarapornBandController::class, 'cancelBooking'])->name('suntaraporn.cancel');
-Route::post('/SuntarapornBand/booking/{id}/mark-paid', [SuntarapornBandController::class, 'markPaid'])->name('suntaraporn.mark-paid');
-Route::post('/SuntarapornBand/mark-sponsor',   [SuntarapornBandController::class, 'markSponsor'])->name('suntaraporn.sponsor.mark');
-Route::post('/SuntarapornBand/unmark-sponsor', [SuntarapornBandController::class, 'unmarkSponsor'])->name('suntaraporn.sponsor.unmark');
 
 // Image pre-upload endpoint — neutral URL path to avoid WAF pattern matching.
 // This is called via AJAX before the article form is submitted.
@@ -173,11 +118,6 @@ $ensureAdmin = function (?string $requiredRole = null) use ($currentAdmin) {
 
     if (! $user || !session('admin_authenticated')) {
         return redirect()->route('admin.login');
-    }
-
-    // suntaraporn role ไม่มีสิทธิ์เข้าหน้า admin ใดๆ — ส่งกลับไปหน้าจองตั๋ว
-    if ($user->role === User::ROLE_SUNTARAPORN) {
-        return redirect()->route('suntaraporn.index');
     }
 
     if ($requiredRole !== null) {
@@ -678,12 +618,7 @@ $resolveArticleImageMeta = function (string $slug, ?Carbon $date = null): array 
     $normalizedSlug = Str::lower(trim($slug));
 
     if (str_contains($normalizedSlug, 'lottery')) {
-        $articleName = sprintf(
-            'thai-goverment-lottery-%s%s%s',
-            $year,
-            $month,
-            $day <= 15 ? 'first' : 'second'
-        );
+        $articleName = LotteryResult::slugForDate($resolvedDate);
     } else {
         $articleName = $normalizedSlug !== '' ? $normalizedSlug : 'article';
     }
@@ -699,44 +634,7 @@ $resolveArticleImageMeta = function (string $slug, ?Carbon $date = null): array 
 };
 
 $resolveLotteryResultForArticle = function (Article $article): ?LotteryResult {
-    if (! Schema::hasTable('lottery_results') || ! Schema::hasTable('lottery_result_prizes')) {
-        return null;
-    }
-
-    $slug = Str::lower(trim((string) $article->slug));
-    $latestResultQuery = LotteryResult::query()
-        ->with('prizes')
-        ->orderByRaw('COALESCE(source_draw_date, draw_date) DESC')
-        ->orderByDesc('fetched_at')
-        ->orderByDesc('id');
-
-    if ($slug === 'thai-goverment-lottery-latest-results') {
-        return (clone $latestResultQuery)->first();
-    }
-
-    if (preg_match('/^thai-goverment-lottery-(\d{4})(\d{2})(first|second)$/', $slug, $matches) !== 1) {
-        return null;
-    }
-
-    $year = (int) ($matches[1] ?? 0);
-    $month = (int) ($matches[2] ?? 0);
-    $round = (string) ($matches[3] ?? '');
-
-    return (clone $latestResultQuery)
-        ->whereYear('draw_date', $year)
-        ->whereMonth('draw_date', $month)
-        ->get()
-        ->first(function (LotteryResult $result) use ($round): bool {
-            $drawDate = $result->draw_date;
-
-            if ($drawDate === null) {
-                return false;
-            }
-
-            return $round === 'first'
-                ? (int) $drawDate->format('j') <= 15
-                : (int) $drawDate->format('j') > 15;
-        });
+    return LotteryResult::findForSlug($article->slug);
 };
 
 $resolveAnalysisPhone = function (Request $request) {
@@ -1564,11 +1462,7 @@ Route::prefix('admin')->name('admin.')->group(function () use (
     })->name('mobile-handoff');
 
     Route::get('/login', function (Request $request) use ($currentAdmin) {
-        if ($user = $currentAdmin()) {
-            // suntaraporn role ไม่มีสิทธิ์เข้า admin panel
-            if ($user->role === User::ROLE_SUNTARAPORN) {
-                return redirect()->route('suntaraporn.index');
-            }
+        if ($currentAdmin()) {
             return redirect()->route('admin.dashboard');
         }
 
@@ -1612,12 +1506,6 @@ Route::prefix('admin')->name('admin.')->group(function () use (
             'admin_user_role' => $user->role,
         ]);
 
-        // suntaraporn role → ส่งตรงไปหน้าจองตั๋ว ไม่ให้เข้า admin panel
-        if ($user->role === User::ROLE_SUNTARAPORN) {
-            $request->session()->put('suntaraporn_user_id', $user->id);
-            return redirect()->route('suntaraporn.index');
-        }
-
         if ($user->isDocumentOfficer()) {
             return redirect()->route('admin.saved-sales-documents.index');
         }
@@ -1638,11 +1526,7 @@ Route::prefix('admin')->name('admin.')->group(function () use (
         return redirect()->route('admin.login');
     })->name('logout');
 
-    Route::get('/', function () use ($currentAdmin) {
-        $user = $currentAdmin();
-        if ($user && $user->role === User::ROLE_SUNTARAPORN) {
-            return redirect()->route('suntaraporn.index');
-        }
+    Route::get('/', function () {
         return redirect()->route('admin.dashboard');
     })->name('home');
 
@@ -3546,13 +3430,19 @@ Route::prefix('admin')->name('admin.')->group(function () use (
         $settings = $environmentEditor->getMany([
             'LOTTERY_MSG_FOOTER',
             'LOTTERY_MSG_LINE',
-            'LOTTERY_MSG_FB',
+            'LOTTERY_MSG_FB_LOTTERY',
+            'LOTTERY_MSG_FB_REGULAR',
+            'LOTTERY_MSG_LINE_LOTTERY_MANUAL',
+            'LOTTERY_MSG_LINE_REGULAR_MANUAL',
         ]);
 
         // Fallback to config defaults if env is empty
         if (empty($settings['LOTTERY_MSG_FOOTER'])) $settings['LOTTERY_MSG_FOOTER'] = config('services.lottery.article_footer');
         if (empty($settings['LOTTERY_MSG_LINE'])) $settings['LOTTERY_MSG_LINE'] = config('services.lottery.line_template');
-        if (empty($settings['LOTTERY_MSG_FB'])) $settings['LOTTERY_MSG_FB'] = config('services.lottery.fb_template');
+        if (empty($settings['LOTTERY_MSG_FB_LOTTERY'])) $settings['LOTTERY_MSG_FB_LOTTERY'] = config('services.lottery.fb_template_lottery');
+        if (empty($settings['LOTTERY_MSG_FB_REGULAR'])) $settings['LOTTERY_MSG_FB_REGULAR'] = config('services.lottery.fb_template_regular');
+        if (empty($settings['LOTTERY_MSG_LINE_LOTTERY_MANUAL'])) $settings['LOTTERY_MSG_LINE_LOTTERY_MANUAL'] = config('services.lottery.line_template_lottery_manual');
+        if (empty($settings['LOTTERY_MSG_LINE_REGULAR_MANUAL'])) $settings['LOTTERY_MSG_LINE_REGULAR_MANUAL'] = config('services.lottery.line_template_regular_manual');
 
         return view('admin.auto-messages', compact('settings'));
     })->name('auto-messages');
@@ -3567,15 +3457,35 @@ Route::prefix('admin')->name('admin.')->group(function () use (
         $data = $request->validate([
             'lottery_msg_footer' => ['nullable', 'string', 'max:5000'],
             'lottery_msg_line' => ['nullable', 'string', 'max:5000'],
-            'lottery_msg_fb' => ['nullable', 'string', 'max:5000'],
+            'lottery_msg_fb_lottery' => ['nullable', 'string', 'max:5000'],
+            'lottery_msg_fb_regular' => ['nullable', 'string', 'max:5000'],
+            'lottery_msg_line_lottery_manual' => ['nullable', 'string', 'max:5000'],
+            'lottery_msg_line_regular_manual' => ['nullable', 'string', 'max:5000'],
         ]);
 
         try {
+            $footer = $data['lottery_msg_footer'] ?? '';
+            $line = $data['lottery_msg_line'] ?? '';
+            $fbLottery = $data['lottery_msg_fb_lottery'] ?? '';
+            $fbRegular = $data['lottery_msg_fb_regular'] ?? '';
+            $lineLotteryManual = $data['lottery_msg_line_lottery_manual'] ?? '';
+            $lineRegularManual = $data['lottery_msg_line_regular_manual'] ?? '';
+
             $environmentEditor->setMany([
-                'LOTTERY_MSG_FOOTER' => $data['lottery_msg_footer'] ?? '',
-                'LOTTERY_MSG_LINE' => $data['lottery_msg_line'] ?? '',
-                'LOTTERY_MSG_FB' => $data['lottery_msg_fb'] ?? '',
+                'LOTTERY_MSG_FOOTER' => $footer,
+                'LOTTERY_MSG_LINE' => $line,
+                'LOTTERY_MSG_FB_LOTTERY' => $fbLottery,
+                'LOTTERY_MSG_FB_REGULAR' => $fbRegular,
+                'LOTTERY_MSG_LINE_LOTTERY_MANUAL' => $lineLotteryManual,
+                'LOTTERY_MSG_LINE_REGULAR_MANUAL' => $lineRegularManual,
             ]);
+
+            config()->set('services.lottery.article_footer', $footer);
+            config()->set('services.lottery.line_template', $line);
+            config()->set('services.lottery.fb_template_lottery', $fbLottery);
+            config()->set('services.lottery.fb_template_regular', $fbRegular);
+            config()->set('services.lottery.line_template_lottery_manual', $lineLotteryManual);
+            config()->set('services.lottery.line_template_regular_manual', $lineRegularManual);
 
             Artisan::call('config:clear');
         } catch (\Throwable $e) {
@@ -3796,6 +3706,47 @@ Route::prefix('admin')->name('admin.')->group(function () use (
 
         $articles = $query->latest('created_at')->paginate(10)->withQueryString();
 
+        // Preload LotteryResult records for lottery articles on the current page to avoid N+1 queries.
+        $lotteryResultsBySlug = [];
+        if (Schema::hasTable('lottery_results')) {
+            $lotterySlugsOnPage = $articles->getCollection()
+                ->pluck('slug')
+                ->map(fn ($slug) => Str::lower(trim((string) $slug)))
+                ->filter(fn (string $slug) => LotteryResult::isLotterySlug($slug))
+                ->unique()
+                ->values();
+
+            if ($lotterySlugsOnPage->isNotEmpty()) {
+                $allLotteryResults = LotteryResult::query()
+                    ->orderByRaw('COALESCE(source_draw_date, draw_date) DESC')
+                    ->orderByDesc('fetched_at')
+                    ->orderByDesc('id')
+                    ->get();
+
+                foreach ($lotterySlugsOnPage as $lotterySlug) {
+                    if ($lotterySlug === 'thai-goverment-lottery-latest-results') {
+                        $lotteryResultsBySlug[$lotterySlug] = $allLotteryResults->first();
+                        continue;
+                    }
+
+                    if (preg_match(LotteryResult::SLUG_PATTERN, $lotterySlug, $m) === 1) {
+                        $yr = (int) $m[1];
+                        $mo = (int) $m[2];
+                        $rd = (string) $m[3];
+                        $lotteryResultsBySlug[$lotterySlug] = $allLotteryResults->first(function (LotteryResult $r) use ($yr, $mo, $rd): bool {
+                            $d = $r->source_draw_date ?? $r->draw_date;
+                            if ($d === null) {
+                                return false;
+                            }
+                            return (int) $d->format('Y') === $yr
+                                && (int) $d->format('n') === $mo
+                                && LotteryResult::matchesRound($d, $rd);
+                        });
+                    }
+                }
+            }
+        }
+
         $existingArticlesInfo = Article::query()
             ->select('id', 'title', 'published_at', 'is_published', 'slug')
             ->get()
@@ -3820,7 +3771,7 @@ Route::prefix('admin')->name('admin.')->group(function () use (
                 ->get();
         }
 
-        return view('admin.articles', compact('articles', 'existingArticlesInfo', 'articlePlans', 'tableExists', 'planYear'));
+        return view('admin.articles', compact('articles', 'existingArticlesInfo', 'articlePlans', 'tableExists', 'planYear', 'lotteryResultsBySlug'));
     })->name('articles');
 
     // Manager-only article plan management
@@ -4042,10 +3993,8 @@ Route::prefix('admin')->name('admin.')->group(function () use (
             return back()->withErrors(['auto_gen' => 'ข้อมูลหวยงวดล่าสุดไม่มีวันที่ ไม่สามารถสร้างบทความได้']);
         }
 
-        // Determine round: 1st or 16th
-        $day = (int) $drawDate->format('j');
-        $round = ($day <= 15) ? 'first' : 'second';
-        $slug = 'thai-goverment-lottery-' . $drawDate->format('Ym') . $round;
+        // Determine slug (supports first / second / third for Dec 30 year-end draw)
+        $slug = LotteryResult::slugForDate($drawDate);
 
         // Check if article already exists
         $existing = \App\Models\Article::query()->where('slug', $slug)->first();
@@ -4062,24 +4011,34 @@ Route::prefix('admin')->name('admin.')->group(function () use (
         ];
         $thaiDateStr = $drawDate->format('j') . ' ' . $thaiMonths[(int)$drawDate->format('n')] . ' ' . ($drawDate->format('Y') + 543);
 
-        $title = "ตรวจหวยรัฐบาล งวดวันที่ $thaiDateStr ผลสลากกินแบ่งรัฐบาล";
-        
-        $imageMeta = $resolveArticleImageMeta($slug, $drawDate);
+        $title = "ตรวจหวยรัฐบาล งวดประจำวันที่ $thaiDateStr ผลสลากกินแบ่งรัฐบาล";
 
         $article = \App\Models\Article::query()->create([
             'title' => $title,
             'slug' => $slug,
             'excerpt' => "ตรวจผลสลากกินแบ่งรัฐบาล งวดวันที่ $thaiDateStr อัปเดตข้อมูลรวดเร็ว ทันใจ พร้อมเช็ครางวัลที่ 1 และรางวัลอื่นๆ",
-            'content' => "<p>อัปเดตผลสลากกินแบ่งรัฐบาล งวดประจำวันที่ $thaiDateStr ได้ที่นี่</p><p>ระบบจะดึงผลหวยมาแสดงด้านล่างนี้โดยอัตโนมัติครับ</p>",
+            'content' => "รายงานผลสลากกินแบ่งรัฐบาล งวดวันที่ {$drawDate->format('d/m/Y')}<br>",
             'is_published' => true,
-            'published_at' => now(), // Set to Current Time
+            'is_auto_post' => false,
+            'published_at' => now(),
             'author_user_id' => session('admin_user_id'),
-            'cover_image_path' => $imageMeta['square_path'],
-            'cover_image_square_path' => $imageMeta['square_path'],
-            'cover_image_landscape_path' => $imageMeta['cover_path'],
         ]);
 
-        // Trigger image generation immediately
+        // Generate real SVG covers immediately from the saved LotteryResult
+        $latestLottery->load('prizes');
+        $imageService = app(LineLotteryImageService::class);
+        $pathBase = "articles/{$drawDate->year}/{$article->slug}";
+        $squareSvgFilename = "{$article->slug}_square.svg";
+        $landscapeSvgFilename = "{$article->slug}_landscape.svg";
+        Storage::disk('public')->put("{$pathBase}/{$squareSvgFilename}", $imageService->generateSquareSvg($latestLottery));
+        Storage::disk('public')->put("{$pathBase}/{$landscapeSvgFilename}", $imageService->generateLandscapeSvg($latestLottery));
+        $article->update([
+            'cover_image_path' => "{$pathBase}/{$squareSvgFilename}",
+            'cover_image_square_path' => "{$pathBase}/{$squareSvgFilename}",
+            'cover_image_landscape_path' => "{$pathBase}/{$landscapeSvgFilename}",
+        ]);
+
+        // Trigger latest sync if API is available
         \Illuminate\Support\Facades\Artisan::call('lottery:fetch-latest', ['--force' => true]);
 
         return redirect()->route('admin.articles')
@@ -4267,8 +4226,17 @@ Route::prefix('admin')->name('admin.')->group(function () use (
         if ($redirect = $ensureAdmin()) {
             return $redirect;
         }
-        $path = $request->query('path');
-        if (!$path || !\Illuminate\Support\Facades\Storage::disk('public')->exists($path)) {
+        $path = ltrim(trim((string) $request->query('path', '')), '/');
+        if (
+            $path === ''
+            || str_contains($path, '..')
+            || str_contains($path, '\\')
+            || str_contains($path, "\0")
+            || preg_match('#^articles?/[a-zA-Z0-9/_\-]+\.svg$#i', $path) !== 1
+        ) {
+            abort(403);
+        }
+        if (!\Illuminate\Support\Facades\Storage::disk('public')->exists($path)) {
             abort(404);
         }
         return response(\Illuminate\Support\Facades\Storage::disk('public')->get($path), 200)
@@ -4315,25 +4283,22 @@ Route::prefix('admin')->name('admin.')->group(function () use (
         Log::info("Manual LINE Share: Article ID [{$article->id}], Title [{$article->title}]");
 
         $articleUrl = route('articles.show', $article->slug);
-        $isLotteryArticle = (bool) preg_match('/thai-goverment-lottery-\d{6}(first|second)/', $article->slug);
+        $isLotteryArticle = LotteryResult::isLotterySlug($article->slug);
 
         if ($isLotteryArticle) {
-            // บทความหวย: ค้นหา LotteryResult เพื่อดึง Thai date
-            $lotteryResult = null;
-            $date = $article->published_at ? $article->published_at->toDateString() : null;
-            if ($date) {
-                $lotteryResult = \App\Models\LotteryResult::where('draw_date', $date)->first();
-            }
-            if (!$lotteryResult && preg_match('/(\d{4})(\d{2})/', $article->slug, $m)) {
-                $lotteryResult = \App\Models\LotteryResult::where('draw_date', 'like', $m[1] . '-' . $m[2] . '%')
-                    ->orderBy('draw_date', 'desc')->first();
+            // บทความหวย: ค้นหา LotteryResult ตามปี/เดือน/รอบ (first/second/third) จาก slug ก่อน
+            $lotteryResult = LotteryResult::findForSlug($article->slug, withPrizes: false);
+            if (!$lotteryResult && $article->published_at) {
+                $date = $article->published_at->copy()->timezone('Asia/Bangkok')->toDateString();
+                $lotteryResult = LotteryResult::where('draw_date', $date)->first();
             }
 
             // สร้าง Thai date
             $thaiMonths = [1=>'มกราคม',2=>'กุมภาพันธ์',3=>'มีนาคม',4=>'เมษายน',5=>'พฤษภาคม',6=>'มิถุนายน',7=>'กรกฎาคม',8=>'สิงหาคม',9=>'กันยายน',10=>'ตุลาคม',11=>'พฤศจิกายน',12=>'ธันวาคม'];
-            $drawDate = $lotteryResult
-                ? (\Carbon\Carbon::parse($lotteryResult->draw_date))
-                : ($article->published_at ?? now());
+            $rawDrawDate = $lotteryResult?->source_draw_date ?? $lotteryResult?->draw_date;
+            $drawDate = $rawDrawDate
+                ? Carbon::parse($rawDrawDate)
+                : ($article->published_at?->copy()->timezone('Asia/Bangkok') ?? now('Asia/Bangkok'));
             $thaiDate = $drawDate->format('j') . ' ' . ($thaiMonths[(int)$drawDate->format('n')] ?? '') . ' ' . ((int)$drawDate->format('Y') + 543);
 
             $template = config('services.lottery.line_template_lottery_manual');
@@ -4350,9 +4315,10 @@ Route::prefix('admin')->name('admin.')->group(function () use (
         }
 
         $log = app(\App\Services\LineNotifier::class)->queueMessages(
-            'article_shared',
-            [['type' => 'text', 'text' => $text]],
-            $article
+            eventType: 'article_shared',
+            messages: [['type' => 'text', 'text' => $text]],
+            notifiable: $article,
+            destinationKey: $isLotteryArticle ? 'lottery' : null
         );
 
         if ($log === null) {
@@ -4369,12 +4335,50 @@ Route::prefix('admin')->name('admin.')->group(function () use (
             return back()->withErrors(['broadcast' => 'บทความนี้ถูก Broadcast ไปแล้ว']);
         }
 
-        $manualImageUrl = $request->input('manual_image_url');
-        if ($manualImageUrl && !str_starts_with($manualImageUrl, 'http')) {
-            $manualImageUrl = \Illuminate\Support\Facades\Storage::disk('public')->url($manualImageUrl);
-        } elseif (!$manualImageUrl && $article->cover_image_square_path) {
-            $manualImageUrl = \Illuminate\Support\Facades\Storage::disk('public')->url($article->cover_image_square_path);
-        }
+        $resolveRasterBroadcastImageUrl = static function (?string $candidate): ?string {
+            $candidate = trim((string) $candidate);
+            if ($candidate === '') {
+                return null;
+            }
+
+            $pathOnly = parse_url($candidate, PHP_URL_PATH) ?: $candidate;
+            $ext = strtolower(pathinfo($pathOnly, PATHINFO_EXTENSION));
+
+            // LINE Messaging API rejects SVG images; try matching a raster PNG on disk instead.
+            if ($ext === 'svg') {
+                $relative = Str::startsWith($candidate, ['http://', 'https://'])
+                    ? ltrim(Str::after($pathOnly, '/storage/'), '/')
+                    : ltrim($candidate, '/');
+
+                if ($relative !== '') {
+                    $withoutExt = substr($relative, 0, (int) strrpos($relative, '.'));
+                    $pngCandidates = array_filter([
+                        $withoutExt . '.png',
+                        str_ends_with($withoutExt, '_square') ? substr($withoutExt, 0, -7) . '.png' : null,
+                    ]);
+
+                    foreach ($pngCandidates as $pngPath) {
+                        if (Storage::disk('public')->exists($pngPath)) {
+                            return Storage::disk('public')->url($pngPath);
+                        }
+                    }
+                }
+
+                return null;
+            }
+
+            if (in_array($ext, ['png', 'jpg', 'jpeg'], true)) {
+                return str_starts_with($candidate, 'http')
+                    ? $candidate
+                    : Storage::disk('public')->url($candidate);
+            }
+
+            return null;
+        };
+
+        $manualImageUrl = $resolveRasterBroadcastImageUrl($request->input('manual_image_url'))
+            ?? $resolveRasterBroadcastImageUrl($article->cover_image_square_path)
+            ?? $resolveRasterBroadcastImageUrl($article->cover_image_landscape_path);
 
         $messages = [];
         if ($manualImageUrl) {
@@ -4390,11 +4394,15 @@ Route::prefix('admin')->name('admin.')->group(function () use (
             'text' => "📢 บทความใหม่!\n" . $article->title . "\n\nอ่านเพิ่มเติม: " . route('articles.show', $article->slug),
         ];
 
-        app(\App\Services\LineNotifier::class)->queueBroadcastMessages(
+        $log = app(\App\Services\LineNotifier::class)->queueBroadcastMessages(
             'article_broadcast',
             $messages,
             $article
         );
+
+        if ($log === null || $log->status === \App\Models\LineNotificationLog::STATUS_FAILED) {
+            return back()->withErrors(['broadcast' => 'Broadcast ไม่สำเร็จ กรุณาตรวจสอบการตั้งค่า LINE หรือ Logs']);
+        }
 
         $article->update(['is_line_broadcasted' => true]);
 
@@ -5687,12 +5695,37 @@ Route::post('/direct-create-article', function (Request $request) use ($ensureAd
     return redirect()->route('admin.articles')->with('status_message', 'สร้างบทความเรียบร้อย');
 })->name('articles.store.bypass');
 
+// Runs the Laravel scheduler over HTTP so shared hosting (no crontab access) can
+// trigger everything registered in routes/console.php — lottery:fetch-latest,
+// articles:publish-scheduled, line:retry-failed, commissions — from a web cron
+// that hits this URL every minute. Without this, only /cron/publish ran and the
+// lottery fetch never fired automatically in production.
+Route::get('/cron/schedule-run/{secret}', function ($secret) {
+    $expectedSecret = config('app.cron_secret', env('CRON_SECRET', ''));
+    if ($expectedSecret === '' || $secret !== $expectedSecret) {
+        return response()->json(['error' => 'Invalid secret'], 403);
+    }
+
+    // lottery:fetch-latest can spend ~40s on GLO retries; don't let the default
+    // 30s web limit kill the scheduler mid-command.
+    @set_time_limit(120);
+
+    \Illuminate\Support\Facades\Artisan::call('schedule:run');
+
+    return response()->json([
+        'status' => 'success',
+        'output' => \Illuminate\Support\Facades\Artisan::output(),
+        'storage_link_ok' => is_link(public_path('storage')),
+        'server_time' => now()->timezone('Asia/Bangkok')->format('Y-m-d H:i:s'),
+    ]);
+})->name('cron.schedule-run');
+
 Route::get('/cron/publish/{secret}', function ($secret) {
     $expectedSecret = config('app.cron_secret', env('CRON_SECRET', ''));
     if ($expectedSecret === '' || $secret !== $expectedSecret) {
         return response()->json(['error' => 'Invalid secret'], 403);
     }
-    
+
     \Illuminate\Support\Facades\Artisan::call('articles:publish-scheduled');
     
     $lineToken = trim((string) config('services.line.channel_access_token', ''));
@@ -5809,7 +5842,7 @@ Route::get('/cron/composer-install/{secret}', function ($secret) {
     return '<h3>' . ($ok ? '✅ composer install สำเร็จ' : '❌ composer install มีปัญหา') . '</h3>'
         . '<pre>' . htmlspecialchars($output) . '</pre>'
         . '<b>Exit code:</b> ' . $exitCode
-        . '<br><br><a href="/SuntarapornBand/view">ทดสอบหน้า public view</a>';
+        . '<br><br><a href="/admin">กลับหน้า Admin</a>';
 })->name('cron.composer-install');
 
 Route::get('/cron/fix-storage-link/{secret}', function ($secret) {

@@ -41,6 +41,12 @@ class AppServiceProvider extends ServiceProvider
             return Limit::perMinute(60)->by($ip);
         });
 
+        RateLimiter::for('numbers-recommend', function (Request $request): Limit {
+            $ip = (string) ($request->ip() ?? 'unknown');
+
+            return Limit::perMinute(60)->by($ip);
+        });
+
         RateLimiter::for('contact-messages', function (Request $request): array {
             $ip = (string) ($request->ip() ?? 'unknown');
             $userAgent = substr((string) $request->userAgent(), 0, 120);

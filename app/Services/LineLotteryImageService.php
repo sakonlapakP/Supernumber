@@ -31,7 +31,7 @@ class LineLotteryImageService
 
     public function canServeImage(LotteryResult $result): bool
     {
-        return $this->resolveStoredImage($result) !== null || $this->canRenderFallbackPng();
+        return $this->resolveStoredImage($result, 'png') !== null || $this->canRenderFallbackPng();
     }
 
     public function toResponse(LotteryResult $result): Response
@@ -94,6 +94,14 @@ class LineLotteryImageService
             return null;
         }
 
+        // LINE Messaging API rejects SVG images; when a raster format is requested,
+        // return null so callers fall back to renderFallbackPng().
+        if ($preferredExtension !== null
+            && in_array(strtolower($preferredExtension), ['png', 'jpg', 'jpeg'], true)
+            && $extension === 'svg') {
+            return null;
+        }
+
         $disk = Storage::disk('public');
 
         if (! $disk->exists($path)) {
@@ -129,15 +137,9 @@ class LineLotteryImageService
 
     private function resolveArticleSlug(LotteryResult $result): string
     {
-        $drawDate = $result->draw_date ?? now('Asia/Bangkok');
-        $round = (int) $drawDate->format('j') <= 15 ? 'first' : 'second';
+        $drawDate = $result->source_draw_date ?? $result->draw_date ?? now('Asia/Bangkok');
 
-        return sprintf(
-            'thai-goverment-lottery-%s%s%s',
-            $drawDate->format('Y'),
-            $drawDate->format('m'),
-            $round
-        );
+        return LotteryResult::slugForDate($drawDate);
     }
 
     private function canRenderFallbackPng(): bool

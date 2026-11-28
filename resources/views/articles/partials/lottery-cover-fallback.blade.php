@@ -41,6 +41,9 @@
   $backThree = $pickPrizeNumbers('เลขท้าย 3 ตัว', 2);
   $lastTwo = $pickFirstPrizeNumber('เลขท้าย 2 ตัว');
   $nearFirst = $pickPrizeNumbers('ข้างเคียง', 2);
+  if ($nearFirst === []) {
+      $nearFirst = \App\Models\LotteryResult::deriveNearFirstNumbers($firstPrize);
+  }
   while (count($frontThree) < 2) {
       $frontThree[] = '-';
   }

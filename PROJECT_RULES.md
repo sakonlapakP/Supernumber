@@ -4,9 +4,13 @@
 > **AI Context Reference:** ศึกษาภาพรวมโปรเจกต์และเทคนิคเชิงลึกได้ที่ [llms.txt](llms.txt) และ [ai-context.md](ai-context.md)
 
 ## 1. Communication Protocol (บังคับใช้ทุกครั้ง)
-*   **Acknowledge & Plan:** สรุปความเข้าใจและแจ้งแผนงาน (Step-by-step) เป็น **"ภาษาไทย"** ทุกครั้งก่อนเริ่มงานเสมอ
-*   **Wait for Approval:** ห้าม Execute จนกว่าผู้ใช้จะพิมพ์ "ตกลง", "เริ่มได้", "Confirm" หรือ "ได้จ้า"
-*   **Brief Output:** ใช้ Bullet points สั้นๆ เพื่อให้อ่านผ่านมือถือได้สะดวก
+
+> [!IMPORTANT]
+> ศึกษากฎและข้อกำหนดการสื่อสารแบบละเอียดทั้ง 5 ข้อ ได้ที่ [COMMUNICATION_PROTOCOL.md](docs/COMMUNICATION_PROTOCOL.md)
+
+*   **Acknowledge & Plan:** สรุปความเข้าใจและแจ้งแผนก่อนเริ่มงานเสมอ
+*   **Wait for Approval:** ห้ามแก้ไขโค้ด เขียนไฟล์ หรือรันคำสั่ง Terminal ใดๆ จนกว่าผู้ใช้จะอนุมัติ
+*   **Brief Output:** ตอบเป็น Bullet points สั้นๆ
 
 ## 2. Testing & Quality Assurance
 *   **Test-Driven Approach:** ต้องสร้างหรืออัปเดต Test Case ทุกครั้งที่มีการแก้ Logic/เพิ่มฟังก์ชัน

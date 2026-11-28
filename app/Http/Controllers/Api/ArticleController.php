@@ -388,13 +388,22 @@ class ArticleController extends Controller
 
     private function articleSquareImageUrl(Article $article): ?string
     {
-        $path = $article->cover_image_square_path ?: $article->cover_image_landscape_path;
+        $candidates = array_filter([
+            $article->cover_image_square_path,
+            $article->cover_image_landscape_path,
+        ]);
 
-        if (! $path || ! Storage::disk('public')->exists($path)) {
-            return null;
+        foreach ($candidates as $path) {
+            if (strtolower(pathinfo((string) $path, PATHINFO_EXTENSION)) === 'svg') {
+                continue;
+            }
+
+            if (Storage::disk('public')->exists($path)) {
+                return Storage::disk('public')->url($path);
+            }
         }
 
-        return Storage::disk('public')->url($path);
+        return null;
     }
 
     private function uniqueArticleSlug(string $value): string

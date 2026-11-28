@@ -131,8 +131,7 @@ class PlanApiController extends Controller
         $lotteryPlans = $plans->filter(fn ($p) => $p->is_lottery && $p->publish_date !== null);
         if ($lotteryPlans->isNotEmpty()) {
             $slugToDate = $lotteryPlans->mapWithKeys(function (ArticlePlan $plan): array {
-                $isRound1 = (int) $plan->publish_date->format('j') <= 15;
-                $slug = 'thai-goverment-lottery-' . $plan->publish_date->format('Ym') . ($isRound1 ? 'first' : 'second');
+                $slug = \App\Models\LotteryResult::slugForDate($plan->publish_date);
                 return [$slug => $plan->publish_date->toDateString()];
             });
 

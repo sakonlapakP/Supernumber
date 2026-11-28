@@ -21,10 +21,8 @@
                    return true;
                }
                if ($item->is_lottery) {
-                   $dateObj = $item->publish_date;
-                   $isRound1 = (int)$dateObj->format('j') <= 15;
-                   $pattern = '/^thai-goverment-lottery-' . $dateObj->format('Ym') . ($isRound1 ? 'first' : 'second') . '$/';
-                   if (preg_match($pattern, (string)$article['slug'])) {
+                   $expectedSlug = \App\Models\LotteryResult::slugForDate($item->publish_date);
+                   if (strtolower((string)$article['slug']) === $expectedSlug) {
                        return true;
                    }
                }
@@ -1231,7 +1229,7 @@
         <tbody>
           @forelse ($articles as $article)
             @php
-              $isLotteryArticle = preg_match('/^thai-goverment-lottery-(\d{4})(\d{2})(first|second)$/', (string)$article->slug, $matches) === 1;
+              $isLotteryArticle = \App\Models\LotteryResult::isLotterySlug($article->slug);
               $lotteryIsComplete = true;
               $publishStatusLabel = 'Draft';
               $publishStatusClass = 'admin-status-pill--hold';
@@ -1243,12 +1241,11 @@
                   $publishStatusStyle = $isScheduled ? 'background: #eef6ff; color: #2563eb; border-color: #bfdbfe;' : '';
               }
               if ($isLotteryArticle) {
-                  $year = $matches[1]; $month = $matches[2]; $round = $matches[3];
-                  $lotteryResult = \App\Models\LotteryResult::whereYear('draw_date', $year)->whereMonth('draw_date', $month)->get()->first(function($r) use ($round) {
-                      $d = $r->draw_date;
-                      return $round === 'first' ? (int)$d->format('j') <= 15 : (int)$d->format('j') > 15;
-                  });
-                  $lotteryIsComplete = $lotteryResult ? $lotteryResult->is_complete : false;
+                  $slugKey = strtolower(trim((string) $article->slug));
+                  $lotteryResult = isset($lotteryResultsBySlug)
+                      ? ($lotteryResultsBySlug[$slugKey] ?? null)
+                      : \App\Models\LotteryResult::findForSlug($slugKey, false);
+                  $lotteryIsComplete = $lotteryResult ? (bool) $lotteryResult->is_complete : false;
               }
             @endphp
             @php

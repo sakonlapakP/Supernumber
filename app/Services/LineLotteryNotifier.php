@@ -111,6 +111,12 @@ class LineLotteryNotifier
         $lastTwo = $this->pickFirstPrizeNumber($prizes, 'เลขท้าย 2 ตัว', '-');
         $nearFirst = implode(' ', $this->pickPrizeNumbers($prizes, 'ข้างเคียง', 2));
 
+        // GLO's near-first prizes are always first prize ±1, but extractPrizes()
+        // intentionally stores only the four main categories — derive them here.
+        if ($nearFirst === '') {
+            $nearFirst = implode(' ', $this->deriveNearFirstNumbers($firstPrize));
+        }
+
         $template = config('services.lottery.line_template');
 
         $placeholders = [
@@ -144,6 +150,14 @@ class LineLotteryNotifier
         $number = trim((string) data_get($prize, 'prize_number', ''));
 
         return $number !== '' ? $number : $fallback;
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    private function deriveNearFirstNumbers(string $firstPrize): array
+    {
+        return LotteryResult::deriveNearFirstNumbers($firstPrize);
     }
 
     /**

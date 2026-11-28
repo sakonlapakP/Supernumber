@@ -29,17 +29,17 @@
       </div>
 
       <div class="admin-field" style="margin-bottom: 24px;">
-        <label for="lottery_msg_line">ข้อความแจ้งเตือนผลหวยใน LINE</label>
+        <label for="lottery_msg_line">ข้อความแจ้งเตือนผลหวยอัตโนมัติใน LINE</label>
         <textarea
           id="lottery_msg_line"
           class="admin-input"
           name="lottery_msg_line"
           rows="8"
-          placeholder="ใส่ Template ข้อความที่จะส่งเข้ากลุ่ม LINE"
+          placeholder="ใส่ Template ข้อความที่จะส่งเข้ากลุ่ม LINE เมื่อผลหวยออกครบ"
         >{{ old('lottery_msg_line', $settings['LOTTERY_MSG_LINE'] ?? '') }}</textarea>
         <div class="admin-muted" style="margin: 8px 0 0; font-size: 0.85rem; line-height: 1.5;">
           <strong>ตัวแปรที่ใช้ได้:</strong><br>
-          <code>{draw_date}</code> (วันที่ไทยแบบสั้น), <code>{thai_draw_date}</code> (วันที่ไทยแบบเต็ม), 
+          <code>{draw_date}</code> (วันที่แบบสั้น), <code>{thai_draw_date}</code> (วันที่ไทยแบบเต็ม), 
           <code>{first_prize}</code> (รางวัลที่ 1), <code>{front_three}</code> (เลขหน้า 3 ตัว), 
           <code>{back_three}</code> (เลขท้าย 3 ตัว), <code>{last_two}</code> (เลขท้าย 2 ตัว), 
           <code>{near_first}</code> (ข้างเคียงรางวัลที่ 1)
@@ -47,33 +47,77 @@
       </div>
 
       <div class="admin-field" style="margin-bottom: 24px;">
-        <label for="lottery_msg_fb">ข้อความโพสต์ Facebook (Caption)</label>
+        <label for="lottery_msg_fb_lottery">ข้อความโพสต์ Facebook (บทความหวย)</label>
         <textarea
-          id="lottery_msg_fb"
+          id="lottery_msg_fb_lottery"
           class="admin-input"
-          name="lottery_msg_fb"
+          name="lottery_msg_fb_lottery"
           rows="6"
-          placeholder="ใส่ Template สำหรับข้อความโพสต์ Facebook"
-        >{{ old('lottery_msg_fb', $settings['LOTTERY_MSG_FB'] ?? '') }}</textarea>
+          placeholder="ใส่ Template สำหรับข้อความโพสต์ Facebook บทความหวย"
+        >{{ old('lottery_msg_fb_lottery', $settings['LOTTERY_MSG_FB_LOTTERY'] ?? '') }}</textarea>
         <div class="admin-muted" style="margin: 8px 0 0; font-size: 0.85rem; line-height: 1.5;">
           <strong>ตัวแปรที่ใช้ได้:</strong><br>
-          <code>{title}</code> (หัวข้อบทความ), <code>{excerpt}</code> (สรุปเนื้อหา), 
-          <code>{article_url}</code> (ลิงก์ไปยังบทความ), <code>{draw_date}</code>, <code>{first_prize}</code>, <code>{last_two}</code>
+          <code>{thai_draw_date}</code> (วันที่งวดแบบไทย), <code>{article_url}</code> (ลิงก์บทความ)
+        </div>
+      </div>
+
+      <div class="admin-field" style="margin-bottom: 24px;">
+        <label for="lottery_msg_fb_regular">ข้อความโพสต์ Facebook (บทความทั่วไป)</label>
+        <textarea
+          id="lottery_msg_fb_regular"
+          class="admin-input"
+          name="lottery_msg_fb_regular"
+          rows="4"
+          placeholder="ใส่ Template สำหรับข้อความโพสต์ Facebook บทความทั่วไป"
+        >{{ old('lottery_msg_fb_regular', $settings['LOTTERY_MSG_FB_REGULAR'] ?? '') }}</textarea>
+        <div class="admin-muted" style="margin: 8px 0 0; font-size: 0.85rem; line-height: 1.5;">
+          <strong>ตัวแปรที่ใช้ได้:</strong><br>
+          <code>{title}</code> (หัวข้อบทความ), <code>{excerpt}</code> (สรุปเนื้อหา), <code>{article_url}</code> (ลิงก์บทความ)
+        </div>
+      </div>
+
+      <div class="admin-field" style="margin-bottom: 24px;">
+        <label for="lottery_msg_line_lottery_manual">ข้อความแชร์ LINE แบบ Manual (บทความหวย)</label>
+        <textarea
+          id="lottery_msg_line_lottery_manual"
+          class="admin-input"
+          name="lottery_msg_line_lottery_manual"
+          rows="6"
+          placeholder="ใส่ Template สำหรับปุ่มแชร์ LINE ของบทความหวย"
+        >{{ old('lottery_msg_line_lottery_manual', $settings['LOTTERY_MSG_LINE_LOTTERY_MANUAL'] ?? '') }}</textarea>
+        <div class="admin-muted" style="margin: 8px 0 0; font-size: 0.85rem; line-height: 1.5;">
+          <strong>ตัวแปรที่ใช้ได้:</strong><br>
+          <code>{thai_draw_date}</code> (วันที่งวดแบบไทย), <code>{article_url}</code> (ลิงก์บทความ)
+        </div>
+      </div>
+
+      <div class="admin-field" style="margin-bottom: 24px;">
+        <label for="lottery_msg_line_regular_manual">ข้อความแชร์ LINE แบบ Manual (บทความทั่วไป)</label>
+        <textarea
+          id="lottery_msg_line_regular_manual"
+          class="admin-input"
+          name="lottery_msg_line_regular_manual"
+          rows="4"
+          placeholder="ใส่ Template สำหรับปุ่มแชร์ LINE ของบทความทั่วไป"
+        >{{ old('lottery_msg_line_regular_manual', $settings['LOTTERY_MSG_LINE_REGULAR_MANUAL'] ?? '') }}</textarea>
+        <div class="admin-muted" style="margin: 8px 0 0; font-size: 0.85rem; line-height: 1.5;">
+          <strong>ตัวแปรที่ใช้ได้:</strong><br>
+          <code>{title}</code> (หัวข้อบทความ), <code>{excerpt}</code> (สรุปเนื้อหา), <code>{article_url}</code> (ลิงก์บทความ)
         </div>
       </div>
 
       <div class="admin-field">
-        <label for="lottery_msg_footer">ข้อความปิดท้ายบทความ (Footer)</label>
+        <label for="lottery_msg_footer">ข้อความปิดท้ายบทความหวย (Footer)</label>
         <textarea
           id="lottery_msg_footer"
           class="admin-input"
           name="lottery_msg_footer"
           rows="4"
-          placeholder="ข้อความที่แสดงท้ายบทความหวย"
+          placeholder="ข้อความที่แสดงท้ายตารางผลรางวัลในบทความหวย"
         >{{ old('lottery_msg_footer', $settings['LOTTERY_MSG_FOOTER'] ?? '') }}</textarea>
         <div class="admin-muted" style="margin: 8px 0 0; font-size: 0.85rem; line-height: 1.5;">
           <strong>ตัวแปรที่ใช้ได้:</strong><br>
-          <code>{updated_at}</code> (เวลาอัปเดตล่าสุด น.), <code>{draw_date}</code>
+          <code>{updated_at}</code> (เวลาอัปเดตล่าสุด น.), <code>{draw_date}</code> (วันที่แบบสั้น), <code>{thai_draw_date}</code> (วันที่ไทยแบบเต็ม)
         </div>
       </div>
 

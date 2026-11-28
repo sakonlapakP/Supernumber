@@ -135,7 +135,18 @@ $landscapeSvg = $service->generateLandscapeSvg($lotteryResult);
 
 ### Trigger
 
-`FetchLatestLotteryCommand` (`lottery:fetch-latest`) รันทุก 5 นาที ช่วง 15:45–16:20 น. (Asia/Bangkok)  
+`FetchLatestLotteryCommand` (`lottery:fetch-latest`) รันผ่าน Laravel scheduler ทุก 5 นาที ช่วง 15:45–16:20 น. (Asia/Bangkok) ในวันหวยออก (วันที่ 1, 16 และงวดส่งท้ายปี 30 ธ.ค.)
+วัน retry (วันที่ 2, 17 และ 31 ธ.ค.) มี grace window ถึง 16:30 เพื่อให้แจ้งเตือน "ยังไม่พบข้อมูล" ทำงานแม้ cron คลาดจาก 16:20 (ส่งครั้งเดียวต่องวด — dedupe ผ่าน `line_notification_logs`)
+
+รูปแบบ slug ของบทความหวย:
+- งวดต้นเดือน (วันที่ 1–15): `thai-goverment-lottery-{YYYYMM}first`
+- งวดกลางเดือน (วันที่ 16–27): `thai-goverment-lottery-{YYYYMM}second`
+- งวดส่งท้ายปี (วันที่ 28–31 ธ.ค. เช่น 30 ธ.ค.): `thai-goverment-lottery-{YYYYMM}third`
+
+⚠️ **Production ต้องมี web cron ยิง `GET /cron/schedule-run/{CRON_SECRET}` ทุกนาที** — endpoint นี้รัน `schedule:run` ซึ่งครอบทั้ง lottery fetch, publish articles และ `line:retry-failed` (endpoint `/cron/publish` เดิมรันเฉพาะ publish เท่านั้น ไม่รัน lottery)
+
+ข้อความ LINE ที่ส่งไม่สำเร็จจะถูก retry อัตโนมัติโดย `line:retry-failed` (ทุก 5 นาที สูงสุด 3 attempts ภายใน 24 ชม.)
+
 หากผลหวยครบแล้ว จะ trigger:
 
 ```php
@@ -161,12 +172,20 @@ app(LineLotteryNotifier::class)->sendCompleted($result);
 
 ### Manual Share จาก Admin Panel
 
-ใน `/admin/articles` มีปุ่ม **LINE** สีเขียว (สำหรับบทความที่ published แล้ว):
+ใน `/admin/articles` มีปุ่ม **แชร์** (สำหรับบทความที่ published แล้ว):
 
-- **บทความหวย** (slug ตรงกับ `thai-goverment-lottery-{YYYYMM}(first|second)`): ส่งผลหวยครบผ่าน `LineLotteryNotifier::sendCompleted()`
-- **บทความทั่วไป**: ส่งชื่อบทความ + URL ผ่าน `LineNotifier::queueMessages('article_shared', ...)`
+- **LINE (group)** (`POST /admin/articles/{article}/share-line`):
+  - **บทความหวย** (slug ตรงกับ `thai-goverment-lottery-{YYYYMM}(first|second|third)`): จับคู่งวดจาก slug ตามรอบ `first/second/third` แล้วส่งข้อความตาม `LOTTERY_MSG_LINE_LOTTERY_MANUAL` ไปยังกลุ่ม `lottery` (`LINE_LOTTERY_GROUP_ID` → fallback `LINE_GROUP_ID`)
+  - **บทความทั่วไป**: ส่งข้อความตาม `LOTTERY_MSG_LINE_REGULAR_MANUAL` ไปยังกลุ่มหลัก (`LINE_GROUP_ID`)
+- **LINE Broadcast** (`POST /admin/articles/{article}/broadcast-line`): จะไม่ส่งไฟล์ `.svg` ให้ LINE (ใช้ PNG ถ้ามี หรือส่งเฉพาะข้อความ) และบันทึก `is_line_broadcasted = true` เฉพาะเมื่อส่งสำเร็จเท่านั้น
 
-Route: `POST /admin/articles/{article}/share-line` → `admin.articles.share-line`
+### การตั้งค่าข้อความ Template
+
+จัดการได้ที่ `/admin/auto-messages` (Manager only) ซึ่งบันทึกตรงกับคีย์ใน `config/services.php`:
+- `LOTTERY_MSG_LINE` — แจ้งเตือนผลหวยอัตโนมัติใน LINE
+- `LOTTERY_MSG_FB_LOTTERY` / `LOTTERY_MSG_FB_REGULAR` — ข้อความโพสต์ Facebook
+- `LOTTERY_MSG_LINE_LOTTERY_MANUAL` / `LOTTERY_MSG_LINE_REGULAR_MANUAL` — ข้อความแชร์ LINE แบบ Manual
+- `LOTTERY_MSG_FOOTER` — ข้อความปิดท้ายตารางผลรางวัลในหน้าบทความหวย
 
 ### ENV ที่เกี่ยวข้อง
 
@@ -187,13 +206,14 @@ LINE_ADMIN_USER_ID=             # ถ้า test mode เปิด จะส่�
 ### ขั้นตอน
 
 1. Admin กดปุ่มแชร์ → `renderAndShareSocial()` ตรวจว่าหวยออกครบ 100% (`$lotteryIsComplete`)
-2. ถ้า cover image เป็น SVG → browser วาดรูปด้วย Canvg library (CDN)
-   - ดึง SVG ผ่าน `/admin/articles/get-svg-proxy?path=...`
-   - inject Kanit-700 font → render บน `<canvas>` 1200×1200
+2. ถ้า cover image (landscape 1200×630) เป็น SVG → browser วาดรูปด้วย Canvg library (CDN)
+   - ดึง SVG ผ่าน `/admin/articles/get-svg-proxy?path=...` (จำกัดเฉพาะไฟล์ `.svg` ใต้ `articles/`)
+   - inject Kanit-700 font → render บน `<canvas>` 1200×630 (หรือ 1200×1200 กรณี fallback)
    - แปลงเป็น PNG base64 → POST ไป `/admin/articles/{id}/upload-rendered-image`
-   - server บันทึก PNG ทับ SVG path → อัปเดต `cover_image_square_path` ใน DB
+   - server บันทึก PNG และอัปเดต `cover_image_landscape_path` ใน DB
 3. Form submit ไป `/admin/articles/{article}/share-social`
-4. `FacebookPagePoster::postArticle()` detect บทความหวย → อ่านไฟล์ PNG จาก storage → upload ไป Facebook Graph API v19.0 `/photos`
+4. `FacebookPagePoster::postArticle()` สั่ง Facebook scrape OG ของหน้าบทความแล้วโพสต์ link story ไปที่ Facebook Graph API v19.0 `/feed` (OG image ใช้ landscape PNG และตั้ง `og:image:type` ตามชนิดไฟล์จริง)
+5. หาก render fail → แจ้ง admin ผ่าน LINE (`report-render-error`, event `rendering_error`)
 
 ### ข้อความ Facebook (บทความหวย)
 
@@ -222,11 +242,17 @@ PNG file ที่ render ออกมาจาก browser ไม่ได้ sa
 
 หน้าบทความเดี๋ยวนี้จะแสดง PNG แทน SVG:
 ```php
-$detailCoverCandidate = $article->cover_image_square_path ?: $article->cover_image_path;
-// → ชี้ไปที่ PNG หลัง Facebook share เสร็จ
+// on-page cover (แสดงในหน้าบทความ) — square ก่อน
+$detailCoverPath = $article->cover_image_square_path ?: ($article->cover_image_path ?: $article->cover_image_landscape_path);
+
+// OG / social preview — บทความหวยใช้ landscape ก่อน (ไม่มีเลขรางวัลบนรูป
+// เพื่อให้คนกดเข้ามาอ่านผลในเว็บ) ส่วนบทความทั่วไปใช้ square ก่อน
+$detailCoverCandidate = $isLotteryArticle
+    ? ($article->cover_image_landscape_path ?: ($article->cover_image_square_path ?: $article->cover_image_path))
+    : ($article->cover_image_square_path ?: $article->cover_image_path);
 ```
 
-**LINE URL preview จะแสดงรูป PNG** โดยอัตโนมัติ (ผ่าน OG meta tag) ดังนั้นไม่ต้องแนบรูป — URL เพียงอย่างเดียวก็พอ
+**LINE URL preview จะแสดงรูปตาม OG meta tag** โดยอัตโนมัติ ดังนั้นไม่ต้องแนบรูป — URL เพียงอย่างเดียวก็พอ (บทความหวย = รูป landscape ไม่มีเลขรางวัล)
 
 ### ข้อกำหนด
 

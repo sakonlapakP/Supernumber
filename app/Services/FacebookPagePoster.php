@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\Log;
 
 class FacebookPagePoster
 {
-    private const LOTTERY_SLUG_PATTERN = '/thai-goverment-lottery-\d{6}(first|second)/';
+    private const LOTTERY_SLUG_PATTERN = '/thai-goverment-lottery-\d{6}(first|second|third)/';
 
     private const THAI_MONTHS = [
         1 => 'มกราคม', 2 => 'กุมภาพันธ์', 3 => 'มีนาคม', 4 => 'เมษายน',
@@ -72,7 +72,7 @@ class FacebookPagePoster
 
     private function isLotteryArticle(Article $article): bool
     {
-        return (bool) preg_match(self::LOTTERY_SLUG_PATTERN, $article->slug);
+        return LotteryResult::isLotterySlug($article->slug);
     }
 
     private function buildLotteryMessage(Article $article, string $articleUrl): string
@@ -123,30 +123,30 @@ class FacebookPagePoster
 
     private function resolveLotteryThaiDate(Article $article): string
     {
-        // ลองดึง draw_date จาก LotteryResult
         $date = null;
 
-        if ($article->published_at) {
-            $result = LotteryResult::where('draw_date', $article->published_at->toDateString())->first();
-            if ($result) {
-                $date = $result->draw_date instanceof Carbon ? $result->draw_date : Carbon::parse($result->draw_date);
+        // Match exact year, month, and round (first/second/third) from the lottery slug first.
+        $result = LotteryResult::findForSlug($article->slug, withPrizes: false);
+        if ($result) {
+            $rawDate = $result->source_draw_date ?? $result->draw_date;
+            if ($rawDate) {
+                $date = $rawDate instanceof Carbon ? $rawDate : Carbon::parse($rawDate);
             }
         }
 
-        if (!$date && preg_match('/(\d{4})(\d{2})/', $article->slug, $matches)) {
-            $result = LotteryResult::where('draw_date', 'like', $matches[1] . '-' . $matches[2] . '%')
-                ->orderBy('draw_date', 'desc')
-                ->first();
+        if (! $date && $article->published_at) {
+            $result = LotteryResult::where('draw_date', $article->published_at->copy()->timezone('Asia/Bangkok')->toDateString())->first();
             if ($result) {
-                $date = $result->draw_date instanceof Carbon ? $result->draw_date : Carbon::parse($result->draw_date);
+                $rawDate = $result->source_draw_date ?? $result->draw_date;
+                $date = $rawDate instanceof Carbon ? $rawDate : Carbon::parse($rawDate);
             }
         }
 
-        if (!$date && $article->published_at) {
-            $date = $article->published_at;
+        if (! $date && $article->published_at) {
+            $date = $article->published_at->copy()->timezone('Asia/Bangkok');
         }
 
-        if (!$date) {
+        if (! $date) {
             return '-';
         }
 

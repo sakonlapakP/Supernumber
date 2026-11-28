@@ -37,36 +37,46 @@
 
 ## 🇹🇭 Communication & Approval Protocol (บังคับใช้ทุกครั้ง)
 
-**Always follow this sequence for every task:**
+> [!IMPORTANT]
+> ศึกษากฎและข้อกำหนดการสื่อสารแบบละเอียดทั้ง 5 ข้อ ได้ที่ [COMMUNICATION_PROTOCOL.md](docs/COMMUNICATION_PROTOCOL.md)
 
-### 1. Acknowledge & Plan
-
-- Summarize understanding in **Thai** (สรุปความเข้าใจ)
-- Break down the plan into numbered steps (1, 2, 3...)
-
-### 2. Wait for Approval
-
-- **Do NOT execute** until user explicitly approves
-- User must respond with: "ตกลง" | "เริ่มได้" | "Confirm" | "ได้จ้า" or similar
-
-### 3. Brief Output
-
-- Use **bullet points** (short & scannable)
-- Optimize for mobile reading
+**Key Sequence (Summary):**
+1. **Language Protocol:** Use Thai only.
+2. **Acknowledge & Plan:** Summarize & Plan. (Warn if modifying >3 files).
+3. **Wait for Approval:** **Do NOT modify code, create/write files, or run terminal commands** until approved.
+4. **Brief Output:** Use short bullet points.
+5. **Task Shortcuts:** `mcp` for Git workflow.
 
 **Why:** Ensures user awareness before execution, especially for risky/complex operations.
 
 ---
 
-## Testing & Quality Standards
+## Testing, Quality & Documentation Standards
 
 ### Pre-Completion Checklist
 
-- ✅ Create or update Test Cases when adding/modifying logic
-- ✅ Run `php artisan test` before closing task
-- ✅ Report results: "Tests passed: X, Failed: Y"
+- ✅ **Test Rule:** Create or update Test Cases when adding/modifying logic.
+  - **Backend:** Run `php artisan test` before closing task.
+  - **Run tests before submitting:** Report results: "Tests passed: X, Failed: Y".
+- ✅ **Documentation Rule:** Update feature docs when adding/changing features (e.g., in `docs/` or relevant `.md` documentation).
+- ✅ **Enforce:** Never mark a task complete without passing tests and updating documentation.
 
-**Never mark a task complete without passing tests.**
+---
+
+## UI Testing & Visual Regressions (E2E)
+
+### The Problem: Unit/Feature Tests Cannot Catch Layout Bugs
+Feature tests (`php artisan test`) and Javascript unit tests (jsdom) **cannot detect layout bugs** such as visual positioning, overlap, z-index, or bounding-box relationships on real viewports.
+- CSS layout changes (like Tailwind margins, absolute positioning, flex wrap) do not resolve to pixel coordinates in unit tests.
+- Visual containment/responsive relationships are invisible to unit tests.
+
+### Solution & Rules: E2E Tests (Playwright / Laravel Dusk)
+For UI changes that involve visual positioning, z-index stacking, responsive breakpoints, or animations, E2E tests using real browser engines must be considered:
+- **Set Viewport First:** Always test UI changes at different breakpoints (mobile, tablet, desktop) using explicit viewports (e.g., `390x844` for mobile, `1440x900` for desktop).
+- **Wait for Transitions:** Wait for CSS animations or API loading states to complete before measuring positions or verifying visibility.
+- **Overlap Detection:** Ensure interactive components (like search forms, telephone analysis grids) do not overlap or get clipped on different screen sizes.
+
+---
 
 ---
 

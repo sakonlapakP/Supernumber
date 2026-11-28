@@ -27,13 +27,14 @@
 
 ### Cron Trigger
 
-Web cron เรียก endpoint ทุกนาที:
+Web cron เรียก endpoint ทุกนาที (แนะนำใช้ตัวใหม่ที่ครอบทุก scheduled command):
 
 ```
-GET https://www.supernumber.co.th/cron/publish/{CRON_SECRET}
+GET https://www.supernumber.co.th/cron/schedule-run/{CRON_SECRET}   ← แนะนำ (รัน schedule:run ทั้งหมด: publish + lottery + line retry)
+GET https://www.supernumber.co.th/cron/publish/{CRON_SECRET}        ← ตัวเก่า (รันเฉพาะ articles:publish-scheduled)
 ```
 
-Route นี้ call: `php artisan articles:publish-scheduled`
+Response ของ `/cron/schedule-run` มี `storage_link_ok` บอกด้วยว่า `public/storage` ยังเป็น symlink ปกติหรือไม่ (ถ้า `false` ให้ยิง `/cron/fix-storage-link/{CRON_SECRET}`)
 
 ### Command: `articles:publish-scheduled`
 
@@ -311,3 +312,41 @@ LOTTERY_MSG_FB_REGULAR=...          # FB message สำหรับบทคว�
 LOTTERY_MSG_LINE_LOTTERY_MANUAL=... # LINE message สำหรับบทความหวย (manual share)
 LOTTERY_MSG_LINE_REGULAR_MANUAL=... # LINE message สำหรับบทความทั่วไป (manual share)
 ```
+
+---
+
+## 🚀 คำสั่ง: สร้างบทความ 3 เรื่อง (วันสำคัญ ไม่เกี่ยวตัวเลข)
+
+**วันที่:** 14 มิถุนายน 2026  
+**สถานะ:** กำลังทำ (ในกระบวนการ)
+
+### บทความที่ 1: วันลอยกระทง
+- **วันที่:** 24 พฤศจิกายน (ทุกปี)
+- **หัวข้อ:** ประเพณี ประวัติศาสตร์ วัฒนธรรม
+- **สถานะ:** ✅ สำเร็จ
+- **Slug:** loy-kratong-festival-tradition-history
+- **เนื้อหา:** 850+ คำ | 5 keywords | 10 LSI keywords
+
+### บทความที่ 2: วันแม่
+- **วันที่:** 12 สิงหาคม (ทุกปี)
+- **หัวข้อ:** ประวัติศาสตร์ บทบาทสังคม ความสำคัญ
+- **สถานะ:** ✅ สำเร็จ
+- **Slug:** mothers-day-thailand-history-significance
+- **เนื้อหา:** 780+ คำ | 5 keywords | 10 LSI keywords
+
+### บทความที่ 3: วันพ่อ
+- **วันที่:** 5 ธันวาคม (ทุกปี)
+- **หัวข้อ:** ประวัติศาสตร์ บทบาทสังคม ความสำคัญ
+- **สถานะ:** ✅ สำเร็จ
+- **Slug:** fathers-day-thailand-history-significance
+- **เนื้อหา:** 820+ คำ | 5 keywords | 10 LSI keywords
+
+### ข้อกำหนดการเขียน:
+- ✅ เนื้อหา 500-1500 คำ ภาษาไทย
+- ✅ HTML tags: `<h2>, <h3>, <p>, <ul>, <li>` เท่านั้น
+- ✅ **ไม่เชื่อมตัวเลข/โหราศาสตร์** — เน้นประเพณี ประวัติศาสตร์ วัฒนธรรม
+- ✅ is_published: false
+- ✅ is_auto_post: true
+- ✅ Meta description: 120-155 ตัวอักษร
+- ✅ Keywords: 5 คำ
+- ✅ LSI Keywords: 10 คำ

@@ -268,7 +268,8 @@ class LineNotificationTest extends TestCase
                 && str_contains((string) ($imageMessage['originalContentUrl'] ?? ''), 'signature=')
                 && str_contains($message, 'ผลหวยออกแล้ว')
                 && str_contains($message, 'รางวัลที่ 1: 123456')
-                && str_contains($message, 'เลขท้าย 2 ตัว: 12');
+                && str_contains($message, 'เลขท้าย 2 ตัว: 12')
+                && str_contains($message, 'ข้างเคียงรางวัลที่ 1: 123455 123457');
         });
 
         $this->assertDatabaseHas('line_notification_logs', [

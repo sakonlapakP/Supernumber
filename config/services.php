@@ -69,6 +69,11 @@ return [
         'timeout' => (int) env('GEMINI_TIMEOUT', 60),
     ],
 
+    'inferstack' => [
+        'api_key' => env('INFERSTACK_API_KEY'),
+        'model' => env('INFERSTACK_MODEL', 'claude-3-5-haiku'),
+    ],
+
     'ga4' => [
         'measurement_id' => env('GA4_MEASUREMENT_ID'),
         'property_id' => env('GA4_PROPERTY_ID'),

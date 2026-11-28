@@ -516,41 +516,7 @@ class PublicController extends Controller
      */
     protected function resolveLotteryResultForArticle(Article $article): ?LotteryResult
     {
-        $slug = Str::lower(trim((string) $article->slug));
-        $latestResultQuery = LotteryResult::query()
-            ->with('prizes')
-            ->orderByRaw('COALESCE(source_draw_date, draw_date) DESC')
-            ->orderByDesc('fetched_at')
-            ->orderByDesc('id');
-
-        // Lottery article slugs encode month and draw half, so the detail page can attach the matching result.
-        if ($slug === 'thai-goverment-lottery-latest-results') {
-            return (clone $latestResultQuery)->first();
-        }
-
-        if (preg_match('/^thai-goverment-lottery-(\d{4})(\d{2})(first|second)$/', $slug, $matches) !== 1) {
-            return null;
-        }
-
-        $year = (int) ($matches[1] ?? 0);
-        $month = (int) ($matches[2] ?? 0);
-        $round = (string) ($matches[3] ?? '');
-
-        return (clone $latestResultQuery)
-            ->whereYear('draw_date', $year)
-            ->whereMonth('draw_date', $month)
-            ->get()
-            ->first(function (LotteryResult $result) use ($round): bool {
-                $drawDate = $result->source_draw_date ?? $result->draw_date;
-
-                if ($drawDate === null) {
-                    return false;
-                }
-
-                return $round === 'first'
-                    ? (int) $drawDate->format('j') <= 15
-                    : (int) $drawDate->format('j') > 15;
-            });
+        return LotteryResult::findForSlug($article->slug);
     }
 
     /**
@@ -618,16 +584,12 @@ class PublicController extends Controller
         }
 
         // 2. ข้างเคียงรางวัลที่ 1
-        if ($firstPrize && strlen($firstPrize) === 6 && is_numeric($firstPrize)) {
-            $firstInt = (int)$firstPrize;
-            $near1 = str_pad($firstInt - 1, 6, '0', STR_PAD_LEFT);
-            $near2 = str_pad($firstInt + 1, 6, '0', STR_PAD_LEFT);
-            if ($number === $near1 || $number === $near2) {
-                $matchedPrizes[] = [
-                    'name' => 'รางวัลข้างเคียงรางวัลที่ 1',
-                    'reward' => '100,000 บาท',
-                ];
-            }
+        $nearNumbers = LotteryResult::deriveNearFirstNumbers($firstPrize);
+        if ($nearNumbers !== [] && in_array($number, $nearNumbers, true)) {
+            $matchedPrizes[] = [
+                'name' => 'รางวัลข้างเคียงรางวัลที่ 1',
+                'reward' => '100,000 บาท',
+            ];
         }
 
         // 3. เลขหน้า 3 ตัว

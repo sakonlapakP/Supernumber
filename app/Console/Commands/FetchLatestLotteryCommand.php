@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Models\Article;
+use App\Models\LineNotificationLog;
 use App\Models\LotteryResult;
 use App\Models\PhoneNumber;
 use App\Models\User;
@@ -166,7 +167,12 @@ class FetchLatestLotteryCommand extends Command
 
     private function resolveTargetDate(Carbon $now): Carbon
     {
-        return $now->day >= 16 
+        // Thailand's year-end draw (shifted from Jan 1) is typically held on Dec 30.
+        if ($now->month === 12 && $now->day >= 28) {
+            return $now->copy()->day(30)->startOfDay();
+        }
+
+        return $now->day >= 16
             ? $now->copy()->day(16)->startOfDay()
             : $now->copy()->day(1)->startOfDay();
     }
@@ -174,22 +180,44 @@ class FetchLatestLotteryCommand extends Command
     private function isInScheduleWindow(Carbon $now): bool
     {
         $windowStart = $now->copy()->setTime(15, 45);
-        $windowEnd = $now->copy()->setTime(16, 20);
+        // Retry days (2nd/17th/Dec 31) get a grace period past 16:20 so the final
+        // "no data" alert still fires when the cron tick lands at 16:21-16:30
+        // instead of exactly 16:20.
+        $windowEnd = $this->isRetryDay($now)
+            ? $now->copy()->setTime(16, 30)
+            : $now->copy()->setTime(16, 20);
         return $now->between($windowStart, $windowEnd);
     }
 
     private function isEligibleScheduleDate(Carbon $now): bool
     {
+        if ($now->month === 12 && in_array($now->day, [30, 31], true)) {
+            return true;
+        }
+
         return in_array($now->day, [1, 16, 2, 17], true);
     }
 
     private function isRetryDay(Carbon $now): bool
     {
-        return in_array($now->day, [2, 17], true);
+        return in_array($now->day, [2, 17], true)
+            || ($now->month === 12 && $now->day === 31);
     }
 
     private function handleRetryDayEnd(LotteryResult $result, Carbon $targetDate, Carbon $now): void
     {
+        // The grace window lets several 16:20+ runs reach this point — only the
+        // first one may alert the group, the rest must stay silent.
+        $alreadyNotified = LineNotificationLog::query()
+            ->where('event_type', 'lottery_unavailable_after_retry')
+            ->where('notifiable_type', $result->getMorphClass())
+            ->where('notifiable_id', $result->id)
+            ->exists();
+
+        if ($alreadyNotified) {
+            return;
+        }
+
         try {
             app(LineLotteryNotifier::class)->sendUnavailableAfterRetryWindow($result, $targetDate, $now);
         } catch (\Throwable $e) {
@@ -199,7 +227,7 @@ class FetchLatestLotteryCommand extends Command
 
     private function syncLotteryArticleCover(LotteryResult $result, Carbon $now, bool $wasAlreadyComplete = false): ?Article
     {
-        $drawDate = Carbon::parse($result->draw_date);
+        $drawDate = Carbon::parse($result->source_draw_date ?? $result->draw_date);
         $monthTh = [
             1 => 'มกราคม', 2 => 'กุมภาพันธ์', 3 => 'มีนาคม', 4 => 'เมษายน',
             5 => 'พฤษภาคม', 6 => 'มิถุนายน', 7 => 'กรกฎาคม', 8 => 'สิงหาคม',
@@ -209,8 +237,7 @@ class FetchLatestLotteryCommand extends Command
         $thaiDateLabel = "{$drawDate->day} " . $monthTh[$drawDate->month] . " " . ($drawDate->year + 543);
         $articleName = "ตรวจหวยรัฐบาล งวดประจำวันที่ {$thaiDateLabel} ผลสลากกินแบ่งรัฐบาล";
         
-        $slugSuffix = $drawDate->day >= 16 ? 'second' : 'first';
-        $targetSlug = "thai-goverment-lottery-{$drawDate->format('Ym')}{$slugSuffix}";
+        $targetSlug = LotteryResult::slugForDate($drawDate);
 
         $article = Article::query()->where('slug', $targetSlug)->first();
 
@@ -357,9 +384,12 @@ class FetchLatestLotteryCommand extends Command
             $counts[$name] = ($counts[$name] ?? 0) + 1;
         }
 
-        return ($counts['รางวัลที่ 1'] ?? 0) === 1
-            && ($counts['เลขหน้า 3 ตัว'] ?? 0) === 2
-            && ($counts['เลขท้าย 3 ตัว'] ?? 0) === 2
-            && ($counts['เลขท้าย 2 ตัว'] ?? 0) === 1;
+        // ">=" instead of "===": a duplicated row from the GLO payload must not
+        // leave the draw stuck as incomplete (which would suppress all
+        // notifications forever). Fewer rows than expected still means incomplete.
+        return ($counts['รางวัลที่ 1'] ?? 0) >= 1
+            && ($counts['เลขหน้า 3 ตัว'] ?? 0) >= 2
+            && ($counts['เลขท้าย 3 ตัว'] ?? 0) >= 2
+            && ($counts['เลขท้าย 2 ตัว'] ?? 0) >= 1;
     }
 }

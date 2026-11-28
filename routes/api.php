@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Api\TarotReadingController;
 use App\Http\Controllers\Api\NumberAnalysisController;
+use App\Http\Controllers\Api\NumberRecommendationController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\ArticleController;
 use App\Http\Controllers\Api\ArticlePlanController;
@@ -73,4 +74,9 @@ Route::middleware('throttle:tarot-ai')->group(function (): void {
 // Public numerology — analyze any phone number (powers Phayakorn "เบอร์มงคล").
 Route::middleware('throttle:number-analyze')->group(function (): void {
     Route::post('/number/analyze', NumberAnalysisController::class)->name('api.number.analyze');
+});
+
+// Public numerology — recommend available catalog numbers (powers Phayakorn "เบอร์ที่แนะนำ").
+Route::middleware('throttle:numbers-recommend')->group(function (): void {
+    Route::get('/numbers/recommend', NumberRecommendationController::class)->name('api.numbers.recommend');
 });

@@ -60,8 +60,7 @@ class Article extends Model
         static::updating(function (Article $article): void {
             $contentFields = ['title', 'content', 'excerpt', 'meta_description', 'keywords', 'lsi_keywords', 'cover_image_path', 'cover_image_landscape_path', 'cover_image_square_path'];
             if ($article->isDirty($contentFields)) {
-                // Store directly as a Unix int in the bigInteger column, bypassing the datetime cast
-                $article->attributes['content_updated_at'] = now()->timestamp;
+                $article->content_updated_at = now();
             }
         });
     }

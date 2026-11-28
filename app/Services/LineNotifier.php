@@ -16,6 +16,7 @@ class LineNotifier
         'lottery_completed',
         'admin_article_ready',
         'lottery_unavailable_after_retry',
+        'rendering_error',
         'article_published',
         'article_shared',   // manual "แชร์ LINE" button on article edit page
     ];
@@ -107,6 +108,7 @@ class LineNotifier
 
         $log->save();
         $this->deliverImmediately($log);
+        $log->refresh();
 
         return $log;
     }
@@ -152,6 +154,7 @@ class LineNotifier
 
         $log->save();
         $this->deliverImmediately($log);
+        $log->refresh();
 
         return $log;
     }

@@ -8,26 +8,44 @@ use App\Models\User;
 use Illuminate\Console\Command;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
 class GenerateHolidayArticles extends Command
 {
-    protected $signature = 'articles:generate-holidays {--force : Overwrite existing articles}';
+    protected $signature = 'articles:generate-holidays {--force : Overwrite existing articles} {--model= : Inferstack model id to use (overrides INFERSTACK_MODEL)}';
     protected $description = 'Generate 20 holiday articles using Gemini API without phone numbers/lucky numbers';
+
+    /**
+     * Placeholder covers live on the public disk (served via /storage/...), with
+     * space-free names so asset() URLs stay valid for OG/social crawlers.
+     * ensurePlaceholderCovers() copies them from public/images on first use.
+     */
+    private const SQUARE_TEMPLATE_PATH = 'images/article-template-square.png';
+    private const LANDSCAPE_TEMPLATE_PATH = 'images/article-template-landscape.png';
+
+    private const REQUIRED_RESPONSE_KEYS = ['title', 'excerpt', 'content', 'meta_description', 'keywords', 'lsi_keywords'];
 
     public function handle(): void
     {
-        $apiKey = trim((string) config('services.gemini.api_key', env('GEMINI_API_KEY', '')));
-        $model = trim((string) config('services.gemini.model', env('GEMINI_MODEL', 'gemini-2.5-flash')));
-        $baseUrl = rtrim((string) config('services.gemini.base_url', env('GEMINI_BASE_URL', 'https://generativelanguage.googleapis.com')), '/');
+        $apiKey = trim((string) config('services.inferstack.api_key', ''));
+        $model = trim((string) ($this->option('model') ?: config('services.inferstack.model', 'claude-3-5-haiku')));
+
+        if ($model === '') {
+            $model = 'claude-3-5-haiku';
+        }
+
+        $this->info("Using model: {$model}");
 
         if (empty($apiKey)) {
-            $this->error('GEMINI_API_KEY is not configured in .env');
+            $this->error('INFERSTACK_API_KEY is not configured in .env');
             return;
         }
 
         $author = User::whereIn('role', ['admin', 'manager'])->first() ?? User::first();
         $authorId = $author ? $author->id : null;
+
+        $this->ensurePlaceholderCovers();
 
         $plansData = [
             '2026-01-01' => [
@@ -39,6 +57,11 @@ class GenerateHolidayArticles extends Command
                 'slug' => 'national-children-day-history',
                 'type' => 'history',
                 'prompt' => 'เล่าประวัติความเป็นมาและเรื่องราวความสำคัญของวันเด็กแห่งชาติของประเทศไทย จุดประสงค์ของการจัดงาน และการส่งเสริมเด็กและเยาวชน ห้ามเขียนเรื่องตัวเลขมงคล เบอร์มงคล หรือเบอร์โทรศัพท์เด็ดขาด',
+            ],
+            '2026-02-06' => [
+                'slug' => 'chinese-new-year-traditions-2569',
+                'type' => 'history',
+                'prompt' => 'เล่าประวัติและตำนานความเป็นมาของวันตรุษจีน (เทศกาลฤดูใบไม้ผลิ) ตำนานสัตว์ร้ายเหนียน (Nian) ที่มาของการจุดประทัด แขวนโคมไฟแดง และประเพณีการปฏิบัติตนในวันจ่าย วันไหว้ วันเที่ยว รวมถึงความสำคัญของการรวมตัวของครอบครัวและการมอบอั่งเปา ห้ามเขียนเรื่องตัวเลขมงคล เบอร์มงคล หรือเบอร์โทรศัพท์เด็ดขาด',
             ],
             '2026-02-14' => [
                 'slug' => 'valentine-day-story',
@@ -134,7 +157,6 @@ class GenerateHolidayArticles extends Command
 
         foreach ($plansData as $dateStr => $meta) {
             $slug = $meta['slug'];
-            $promptText = $meta['prompt'] . "\nกรุณาตอบกลับเป็นรูปแบบ JSON เสมอตาม Schema ที่กำหนดไว้";
 
             // Check if plan exists for this date
             $plan = ArticlePlan::where('publish_date', $dateStr)->first();
@@ -142,6 +164,20 @@ class GenerateHolidayArticles extends Command
                 $this->info("Skipped date $dateStr (no plan row found in DB)");
                 continue;
             }
+
+            // Extract the base holiday name by stripping out the colon suffix (e.g., "วันแม่: เลขมงคลสุขภาพ" -> "วันแม่")
+            $rawTopic = $plan->topic ?? $slug;
+            $baseTopic = trim(explode(':', $rawTopic)[0]);
+            
+            $taskDescription = "เขียนเกี่ยวกับประวัติศาสตร์หรือความเป็นมาของ {$baseTopic} โดยไม่ต้องนำเบอร์มงคลหรือตัวเลขเข้ามาเขียนเด็ดขาด";
+
+            $promptText = <<<EOT
+คุณคือผู้เชี่ยวชาญด้าน Content Marketing และ SEO Copywriter ที่มีประสบการณ์สูง หน้าที่ของคุณคือเขียนบทความคุณภาพสูงที่เป็นประโยชน์ต่อผู้อ่าน ถูกหลัก SEO 100% และส่งคำตอบกลับมาในรูปแบบ "JSON" เท่านั้น ห้ามเขียนคำเกริ่นนำ คำลงท้าย หรือข้อความอื่นใดนอกเหนือจากโครงสร้าง JSON ที่กำหนดให้เด็ดขาด
+
+[รายละเอียดเนื้อหาที่ต้องเขียน]
+หัวข้อบทความ: {$baseTopic}
+คำสั่งเพิ่มเติม: {$taskDescription} โดยเนื้อหาจะต้องมีความยาว 500-1500 คำภาษาไทย
+EOT;
 
             // Check if article already exists
             $existing = Article::where('slug', $slug)->first();
@@ -157,51 +193,74 @@ class GenerateHolidayArticles extends Command
             $this->info("Generating article for: {$plan->topic} ($dateStr)...");
 
             try {
-                $response = Http::acceptJson()
-                    ->timeout(90)
-                    ->withQueryParameters(['key' => $apiKey])
-                    ->post($baseUrl . "/v1beta/models/{$model}:generateContent", [
-                        'contents' => [
-                            [
-                                'parts' => [
-                                    ['text' => $promptText],
-                                ],
-                            ],
+                $response = Http::withHeaders([
+                    'Authorization' => 'Bearer ' . $apiKey,
+                    'Content-Type' => 'application/json',
+                ])
+                ->timeout(120)
+                ->post('https://api.inferstack.net/v1/chat/completions', [
+                    'model' => $model,
+                    'messages' => [
+                        [
+                            'role' => 'system',
+                            'content' => 'คุณคือ AI Assistant ที่ต้องตอบกลับเป็น JSON เท่านั้น'
                         ],
-                        'generationConfig' => [
-                            'responseMimeType' => 'application/json',
-                            'responseSchema' => [
-                                'type' => 'OBJECT',
+                        [
+                            'role' => 'user',
+                            'content' => $promptText
+                        ]
+                    ],
+                    'schema' => [
+                        'type' => 'object',
+                        'properties' => [
+                            'title' => [
+                                'type' => 'string',
+                                'description' => 'พาดหัวบทความที่ดึงดูดใจ กระตุ้นให้คลิก (สามารถใส่ปี พ.ศ. ปัจจุบันเข้าไปได้)'
+                            ],
+                            'slug' => [
+                                'type' => 'string',
+                                'description' => 'URL Slug เป็นภาษาอังกฤษ (ใช้เครื่องหมาย - คั่นระหว่างคำ) และ "ห้ามใส่ปี พ.ศ. หรือ ค.ศ." เด็ดขาด'
+                            ],
+                            'excerpt' => [
+                                'type' => 'string',
+                                'description' => 'คำเกริ่นนำหรือเรื่องย่อของบทความสั้นๆ น่าติดตาม'
+                            ],
+                            'content' => [
+                                'type' => 'string',
+                                'description' => 'เนื้อหาบทความตัวเต็ม เขียนในรูปแบบ HTML เท่านั้น โดยให้ใช้เฉพาะ Tag เหล่านี้: <h2>, <h3>, <p>, <ul>, <li> ในการจัดโครงสร้าง ห้ามใช้ <h1> ความยาวควรอยู่ระหว่าง 500-1500 ตัวอักษรภาษาไทย ให้พิจารณาว่าเรื่องนี้ควรยาวหรือสั้น แล้วเขียนตามความเหมาะสม เนื้อหาต้องครบถ้วน มีประโยชน์ ห้ามเขียนเรื่องตัวเลขนำโชคหรือเบอร์มงคลเด็ดขาด'
+                            ],
+                            'meta_description' => [
+                                'type' => 'string',
+                                'description' => 'สรุปเนื้อหาสำหรับทำ SEO บน Google Search ความยาวระว่าง 120-155 ตัวอักษร (รวมช่องว่าง)'
+                            ],
+                            'keywords' => [
+                                'type' => 'array',
+                                'description' => 'ใส่ Focus Keyword หลัก จำนวน 5 คำ',
+                                'items' => [
+                                    'type' => 'string'
+                                ]
+                            ],
+                            'lsi_keywords' => [
+                                'type' => 'string',
+                                'description' => 'ใส่ LSI Keywords จำนวน 10 คำ คั่นด้วยเครื่องหมายจุลภาค (,)'
+                            ],
+                            'image_guidelines' => [
+                                'type' => 'object',
                                 'properties' => [
-                                    'title' => [
-                                        'type' => 'STRING',
-                                        'description' => 'หัวข้อบทความที่สั้นกระชับ สละสลวย น่าอ่าน และสอดคล้องกับหลัก SEO ความยาว 60-80 ตัวอักษร'
+                                    'landscape_prompt' => [
+                                        'type' => 'string',
+                                        'description' => 'เขียน Prompt ภาษาอังกฤษสำหรับ AI ที่จะสร้างรูปภาพอัตราส่วน 16:9 ที่เกี่ยวข้องกับเนื้อหา'
                                     ],
-                                    'excerpt' => [
-                                        'type' => 'STRING',
-                                        'description' => 'คำเกริ่นย่อ หรือคำโปรยสั้นๆ 2-3 ประโยคเพื่อดึงดูดความสนใจบนการ์ดหน้ารวม'
-                                    ],
-                                    'content' => [
-                                        'type' => 'STRING',
-                                        'description' => 'เนื้อหาบทความแบบยาว ละเอียด โดยต้องจัดรูปแบบด้วย HTML tags เท่านั้น (เช่น <h2>, <p>, <ul>, <li>, <strong>, <em>, <ol>) ห้ามเขียนเรื่องตัวเลขนำโชคหรือเบอร์มงคลเด็ดขาด'
-                                    ],
-                                    'meta_description' => [
-                                        'type' => 'STRING',
-                                        'description' => 'คำอธิบายบทความสั้นๆ สำหรับแสดงบนหน้าค้นหาของ Google ความยาวไม่เกิน 150 ตัวอักษร'
-                                    ],
-                                    'keywords' => [
-                                        'type' => 'STRING',
-                                        'description' => 'คีย์เวิร์ดหลักของบทความ 3-5 คำ คั่นด้วยเครื่องหมายจุลภาค (,)'
-                                    ],
-                                    'lsi_keywords' => [
-                                        'type' => 'STRING',
-                                        'description' => 'คีย์เวิร์ดที่เกี่ยวข้อง (LSI) 3-5 คำ คั่นด้วยเครื่องหมายจุลภาค (,)'
+                                    'square_prompt' => [
+                                        'type' => 'string',
+                                        'description' => 'เขียน Prompt ภาษาอังกฤษสำหรับ AI ที่จะสร้างรูปภาพอัตราส่วน 1:1 (square) ที่เกี่ยวข้องกับเนื้อหา'
                                     ]
-                                ],
-                                'required' => ['title', 'excerpt', 'content', 'meta_description', 'keywords', 'lsi_keywords'],
-                            ],
+                                ]
+                            ]
                         ],
-                    ]);
+                        'required' => ['title', 'slug', 'excerpt', 'content', 'meta_description', 'keywords', 'lsi_keywords', 'image_guidelines'],
+                    ],
+                ]);
 
                 if ($response->failed()) {
                     $this->error("API request failed for $dateStr: " . ($response->json('error.message') ?? $response->body()));
@@ -230,12 +289,24 @@ class GenerateHolidayArticles extends Command
                     continue;
                 }
 
+                $missingKeys = array_filter(
+                    self::REQUIRED_RESPONSE_KEYS,
+                    fn (string $key) => ! isset($data[$key]) || $data[$key] === '' || $data[$key] === []
+                );
+
+                if ($missingKeys !== []) {
+                    $this->error("Response for $dateStr is missing keys: " . implode(', ', $missingKeys));
+                    continue;
+                }
+
                 // Default placeholder template paths
-                $landscapePath = 'images/landscape article template.PNG';
-                $squarePath = 'images/squae article template.PNG';
+                $landscapePath = self::LANDSCAPE_TEMPLATE_PATH;
+                $squarePath = self::SQUARE_TEMPLATE_PATH;
 
                 $articleData = [
                     'title' => $data['title'],
+                    // Keep the plan-defined slug so the duplicate check above and
+                    // updateOrCreate below always target the same row across runs.
                     'slug' => $slug,
                     'excerpt' => $data['excerpt'] ?: Str::limit(strip_tags($data['content']), 160),
                     'content' => $data['content'],
@@ -243,9 +314,13 @@ class GenerateHolidayArticles extends Command
                     'cover_image_square_path' => $squarePath,
                     'cover_image_landscape_path' => $landscapePath,
                     'meta_description' => $data['meta_description'],
-                    'keywords' => $data['keywords'],
+                    'keywords' => is_array($data['keywords']) ? implode(', ', $data['keywords']) : (string)$data['keywords'],
                     'lsi_keywords' => $data['lsi_keywords'],
-                    'is_published' => true,
+                    // Fixed values by design: articles start as drafts and the
+                    // publish-scheduled cron flips them live at published_at.
+                    'is_published' => false,
+                    'is_auto_post' => true,
+                    'image_guidelines' => $data['image_guidelines'] ?? null,
                     'published_at' => Carbon::parse($dateStr . ' 09:00:00', 'Asia/Bangkok'),
                     'author_user_id' => $authorId,
                 ];
@@ -266,6 +341,33 @@ class GenerateHolidayArticles extends Command
             } catch (\Throwable $e) {
                 $this->error("Error processing $dateStr: " . $e->getMessage());
             }
+        }
+    }
+
+    /**
+     * Articles reference covers as public-disk paths rendered via
+     * asset('storage/...'), but the template PNGs ship in public/images/.
+     * Copy them onto the public disk once so those URLs actually resolve.
+     */
+    private function ensurePlaceholderCovers(): void
+    {
+        $sources = [
+            self::SQUARE_TEMPLATE_PATH => public_path('images/squae article template.PNG'),
+            self::LANDSCAPE_TEMPLATE_PATH => public_path('images/landscape article template.PNG'),
+        ];
+
+        foreach ($sources as $target => $source) {
+            if (Storage::disk('public')->exists($target)) {
+                continue;
+            }
+
+            if (! is_file($source)) {
+                $this->warn("Placeholder cover source missing: {$source}");
+                continue;
+            }
+
+            Storage::disk('public')->put($target, (string) file_get_contents($source));
+            $this->info("Copied placeholder cover to public disk: {$target}");
         }
     }
 }
