@@ -75,6 +75,7 @@ Route::get('/LikayLiveAtTheTheater/booking-info/{seatKey}', [LikayLiveAtTheTheat
 Route::get('/LikayLiveAtTheTheater/bookings', [LikayLiveAtTheTheaterController::class, 'bookingList'])->name('likay.bookings');
 Route::get('/LikayLiveAtTheTheater/history',  [LikayLiveAtTheTheaterController::class, 'history'])->name('likay.history');
 Route::get('/LikayLiveAtTheTheater/export',   [LikayLiveAtTheTheaterController::class, 'exportBookings'])->name('likay.export');
+Route::get('/LikayLiveAtTheTheater/export-data', [LikayLiveAtTheTheaterController::class, 'exportData'])->name('likay.export-data');
 Route::put('/LikayLiveAtTheTheater/booking/{id}',    [LikayLiveAtTheTheaterController::class, 'updateBooking'])->name('likay.update');
 Route::delete('/LikayLiveAtTheTheater/booking/{id}', [LikayLiveAtTheTheaterController::class, 'cancelBooking'])->name('likay.cancel');
 Route::post('/LikayLiveAtTheTheater/booking/{id}/mark-paid', [LikayLiveAtTheTheaterController::class, 'markPaid'])->name('likay.mark-paid');

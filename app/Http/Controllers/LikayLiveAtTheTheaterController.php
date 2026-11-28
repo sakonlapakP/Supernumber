@@ -8,6 +8,7 @@ use App\Models\LikayBooking;
 use App\Models\LikayZone;
 use App\Models\LikaySeat;
 use App\Models\User;
+use App\Services\LikayDataExportService;
 use App\Services\LikaySeatMap;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
@@ -1124,6 +1125,31 @@ class LikayLiveAtTheTheaterController extends Controller
             fclose($out);
 
         }, $filename, ['Content-Type' => 'text/csv; charset=UTF-8']);
+    }
+
+    // ── Export Full Data ZIP (manager only — รวมสลิปทั้งหมด) ───────
+
+    public function exportData(LikayDataExportService $exportService): \Symfony\Component\HttpFoundation\BinaryFileResponse|RedirectResponse
+    {
+        if ($redirect = $this->guardRedirect()) return $redirect;
+
+        $user = $this->currentUser();
+        if ($user->role !== User::ROLE_MANAGER) {
+            abort(403, 'เฉพาะผู้ดูแลระบบ (manager) เท่านั้นที่สามารถ Export Data ทั้งหมดได้');
+        }
+
+        if (function_exists('set_time_limit')) {
+            @set_time_limit(0);
+        }
+
+        $result   = $exportService->exportToZip();
+        $filename = 'likay-data-' . now()->format('Y-m-d-His') . '.zip';
+
+        return response()
+            ->download($result['zip_path'], $filename, [
+                'Content-Type' => 'application/zip',
+            ])
+            ->deleteFileAfterSend(true);
     }
 
     // ── Activity History (manager only) ───────────────────────────

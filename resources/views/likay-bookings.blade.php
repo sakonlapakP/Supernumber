@@ -195,6 +195,7 @@
   <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
     @if ($user->role === 'manager')
     <a href="{{ route('likay.history') }}" class="btn btn-outline">🕓 ประวัติ</a>
+    <a href="{{ route('likay.export-data') }}" class="btn" style="background:#0d47a1;color:#fff;">📦 Export Data</a>
     @endif
     <a href="{{ route('likay.export') }}" class="btn" style="background:#1b5e20;color:#fff;">📥 Export Excel</a>
     <a href="{{ route('likay.index') }}" class="btn btn-outline">← ผังที่นั่ง</a>
