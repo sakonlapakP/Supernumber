@@ -29,6 +29,7 @@ class ContactMessageStoreTest extends TestCase
             'https://challenges.cloudflare.com/turnstile/v0/siteverify' => Http::response([
                 'success' => true,
             ]),
+            'https://api.line.me/v2/bot/message/push' => Http::response([], 200),
         ]);
     }
 

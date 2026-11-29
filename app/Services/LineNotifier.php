@@ -18,8 +18,10 @@ class LineNotifier
         'lottery_unavailable_after_retry',
         'rendering_error',
         'article_published',
-        'article_shared',   // manual "แชร์ LINE" button on article edit page
+        'article_shared',     // manual "แชร์ LINE" button on article edit page
         'estimate_submitted', // customer submitted the number estimate form
+        'order_submitted',    // customer submitted a phone number order
+        'contact_message',    // customer submitted the Contact Us form
     ];
 
     public function isConfigured(?string $destinationKey = null): bool
@@ -35,7 +37,7 @@ class LineNotifier
         ?string $destinationKey = null,
     ): ?LineNotificationLog {
         if (! in_array($eventType, self::ALLOWED_EVENT_TYPES, true)) {
-            Log::warning('LINE notification skipped - not in allowed event types (articles, lottery, and estimate only)', [
+            Log::warning('LINE notification skipped - not in allowed event types', [
                 'event_type' => $eventType,
                 'message_preview' => mb_substr($message, 0, 100),
             ]);
@@ -62,7 +64,7 @@ class LineNotifier
         ?string $destinationKey = null,
     ): ?LineNotificationLog {
         if (! in_array($eventType, self::ALLOWED_EVENT_TYPES, true)) {
-            Log::warning('LINE notification skipped - not in allowed event types (articles, lottery, and estimate only)', [
+            Log::warning('LINE notification skipped - not in allowed event types', [
                 'event_type' => $eventType,
                 'message_count' => count($messages),
             ]);

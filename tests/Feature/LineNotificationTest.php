@@ -70,7 +70,7 @@ class LineNotificationTest extends TestCase
         ]);
     }
 
-    public function test_it_does_not_send_order_submission_notifications_to_line(): void
+    public function test_it_sends_order_submission_notifications_to_line(): void
     {
         config()->set('services.line.channel_access_token', 'line-token');
         config()->set('services.line.group_id', 'group-default');
@@ -124,14 +124,27 @@ class LineNotificationTest extends TestCase
             'status' => 'processing',
         ]);
 
-        Http::assertNothingSent();
+        Http::assertSent(function (HttpRequest $request): bool {
+            $payload = $request->data();
+            $message = (string) ($payload['messages'][0]['text'] ?? '');
 
-        $this->assertDatabaseMissing('line_notification_logs', [
+            return $request->url() === 'https://api.line.me/v2/bot/message/push'
+                && ($payload['to'] ?? null) === 'group-order'
+                && ($payload['messages'][0]['type'] ?? null) === 'text'
+                && str_contains($message, 'มีคำสั่งซื้อเบอร์ใหม่')
+                && str_contains($message, 'เบอร์: 0891234567')
+                && str_contains($message, 'ชื่อ: คุณ สุดา ดีพร้อม');
+        });
+
+        $this->assertDatabaseHas('line_notification_logs', [
             'event_type' => 'order_submitted',
+            'destination_key' => 'order_submission',
+            'destination_id' => 'group-order',
+            'status' => LineNotificationLog::STATUS_SENT,
         ]);
     }
 
-    public function test_order_notifier_does_not_send_to_line_due_to_whitelist(): void
+    public function test_order_notifier_sends_order_submitted_with_slip_image_to_line(): void
     {
         config()->set('services.line.channel_access_token', 'line-token');
         config()->set('services.line.group_id', 'group-default');
@@ -159,8 +172,20 @@ class LineNotificationTest extends TestCase
 
         $result = app(LineOrderNotifier::class)->sendOrderSubmitted($order);
 
-        $this->assertNull($result);
-        Http::assertNothingSent();
+        $this->assertNotNull($result);
+        $this->assertSame(LineNotificationLog::STATUS_SENT, $result->status);
+
+        Http::assertSent(function (HttpRequest $request): bool {
+            $payload = $request->data();
+            $messages = $payload['messages'] ?? [];
+
+            return $request->url() === 'https://api.line.me/v2/bot/message/push'
+                && ($payload['to'] ?? null) === 'group-order'
+                && count($messages) === 2
+                && ($messages[0]['type'] ?? null) === 'text'
+                && ($messages[1]['type'] ?? null) === 'image'
+                && str_contains((string) ($messages[1]['originalContentUrl'] ?? ''), '/line/payment-slips/');
+        });
     }
 
     public function test_it_logs_failed_estimate_notification_without_breaking_estimate_submission(): void
@@ -642,7 +667,7 @@ class LineNotificationTest extends TestCase
 
         $notifier = app(\App\Services\LineNotifier::class);
 
-        $blockedTypes = ['order_submitted', 'order_status_updated', 'some_random_event'];
+        $blockedTypes = ['order_status_updated', 'order_admin_test', 'some_random_event'];
 
         foreach ($blockedTypes as $eventType) {
             $result = $notifier->queueText($eventType, 'test message');
@@ -651,6 +676,112 @@ class LineNotificationTest extends TestCase
 
         Http::assertNothingSent();
         $this->assertDatabaseCount('line_notification_logs', 0);
+    }
+
+    public function test_whitelist_allows_order_submitted_event(): void
+    {
+        config()->set('services.line.channel_access_token', 'line-token');
+        config()->set('services.line.group_id', 'group-default');
+        config()->set('services.line.groups.order_submission', 'group-order');
+        config()->set('services.line.retry_sleep_ms', 0);
+
+        Http::fake([
+            'https://api.line.me/v2/bot/message/push' => Http::response([], 200),
+        ]);
+
+        $notifier = app(\App\Services\LineNotifier::class);
+        $result = $notifier->queueText('order_submitted', 'มีคำสั่งซื้อเบอร์ใหม่', null, 'order_submission');
+
+        $this->assertNotNull($result);
+        Http::assertSentCount(1);
+
+        $this->assertDatabaseHas('line_notification_logs', [
+            'event_type' => 'order_submitted',
+            'destination_key' => 'order_submission',
+            'destination_id' => 'group-order',
+            'status' => \App\Models\LineNotificationLog::STATUS_SENT,
+        ]);
+    }
+
+    public function test_whitelist_allows_contact_message_event_and_falls_back_to_default_group(): void
+    {
+        config()->set('services.line.channel_access_token', 'line-token');
+        config()->set('services.line.group_id', 'group-default');
+        config()->set('services.line.retry_sleep_ms', 0);
+
+        Http::fake([
+            'https://api.line.me/v2/bot/message/push' => Http::response([], 200),
+        ]);
+
+        $result = app(LineOrderNotifier::class)->notifyContactMessage(
+            'สมหญิง รักดี',
+            '0891112222',
+            'สอบถามรายละเอียดเบอร์มงคลครับ'
+        );
+
+        $this->assertNotNull($result);
+
+        Http::assertSent(function (HttpRequest $request): bool {
+            $payload = $request->data();
+            $message = (string) ($payload['messages'][0]['text'] ?? '');
+
+            return $request->url() === 'https://api.line.me/v2/bot/message/push'
+                && ($payload['to'] ?? null) === 'group-default'
+                && str_contains($message, 'มีข้อความติดต่อใหม่')
+                && str_contains($message, 'ชื่อ: สมหญิง รักดี')
+                && str_contains($message, 'โทร: 0891112222');
+        });
+
+        $this->assertDatabaseHas('line_notification_logs', [
+            'event_type' => 'contact_message',
+            'destination_key' => 'contact_message',
+            'destination_id' => 'group-default',
+            'status' => \App\Models\LineNotificationLog::STATUS_SENT,
+        ]);
+    }
+
+    public function test_contact_us_submission_sends_line_notification_to_default_group(): void
+    {
+        config()->set('services.line.channel_access_token', 'line-token');
+        config()->set('services.line.group_id', 'group-default');
+        config()->set('services.line.retry_sleep_ms', 0);
+        config()->set('services.turnstile.site_key', 'test-site-key');
+        config()->set('services.turnstile.secret_key', 'test-secret-key');
+
+        Http::fake([
+            'https://challenges.cloudflare.com/turnstile/v0/siteverify' => Http::response(['success' => true], 200),
+            'https://api.line.me/v2/bot/message/push' => Http::response([], 200),
+        ]);
+
+        $response = $this->from('/contact-us')->post('/contact-us', [
+            'name' => 'สมชาย ใจดี',
+            'phone' => '0812345678',
+            'message' => 'สนใจสอบถามเบอร์มงคลครับ',
+            'cf-turnstile-response' => 'test-token',
+        ]);
+
+        $response->assertRedirect('/contact-us');
+        $response->assertSessionHas('contact_status_message');
+
+        Http::assertSent(function (HttpRequest $request): bool {
+            if ($request->url() !== 'https://api.line.me/v2/bot/message/push') {
+                return false;
+            }
+
+            $payload = $request->data();
+            $message = (string) ($payload['messages'][0]['text'] ?? '');
+
+            return ($payload['to'] ?? null) === 'group-default'
+                && str_contains($message, 'มีข้อความติดต่อใหม่')
+                && str_contains($message, 'สมชาย ใจดี')
+                && str_contains($message, '0812345678');
+        });
+
+        $this->assertDatabaseHas('line_notification_logs', [
+            'event_type' => 'contact_message',
+            'destination_id' => 'group-default',
+            'status' => LineNotificationLog::STATUS_SENT,
+        ]);
     }
 
     public function test_whitelist_allows_estimate_submitted_event(): void
@@ -798,8 +929,8 @@ class LineNotificationTest extends TestCase
         ]);
 
         $notifier = app(\App\Services\LineNotifier::class);
-        $result = $notifier->queueMessages('order_submitted', [
-            ['type' => 'text', 'text' => 'มีคำสั่งซื้อใหม่'],
+        $result = $notifier->queueMessages('order_status_updated', [
+            ['type' => 'text', 'text' => 'อัปเดตสถานะคำสั่งซื้อ'],
         ]);
 
         $this->assertNull($result);

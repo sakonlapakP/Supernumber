@@ -80,6 +80,7 @@ This project can send LINE Messaging API notifications for:
 - Estimate form submissions (`/estimate`)
 - **Lottery result completion** (`lottery:fetch-latest`) — see [docs/Lottery.md](docs/Lottery.md)
 - New number orders (`/book`)
+- Contact Us form submissions (`/contact-us`)
 - Admin order status changes for configured statuses
 - Manual test sends from the admin order detail page
 
