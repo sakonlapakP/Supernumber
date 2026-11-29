@@ -23,7 +23,7 @@ class LineNotificationTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_it_does_not_send_estimate_lead_notifications_to_line(): void
+    public function test_it_sends_estimate_lead_notifications_to_line(): void
     {
         config()->set('services.line.channel_access_token', 'line-token');
         config()->set('services.line.group_id', 'group-default');
@@ -49,10 +49,24 @@ class LineNotificationTest extends TestCase
         $response->assertRedirect();
         $this->assertStringContainsString('/estimate/processing/', (string) $response->headers->get('Location'));
 
-        Http::assertNothingSent();
+        Http::assertSent(function (HttpRequest $request): bool {
+            $payload = $request->data();
+            $message = (string) ($payload['messages'][0]['text'] ?? '');
 
-        $this->assertDatabaseMissing('line_notification_logs', [
+            return $request->url() === 'https://api.line.me/v2/bot/message/push'
+                && ($payload['to'] ?? null) === 'group-estimate'
+                && ($payload['messages'][0]['type'] ?? null) === 'text'
+                && str_contains($message, 'มีลูกค้าใหม่กรอกแบบฟอร์มเลือกเบอร์')
+                && str_contains($message, 'ชื่อ: สมชาย ใจดี')
+                && str_contains($message, 'เบอร์หลัก: 0899998888')
+                && str_contains($message, 'อีเมล: somchai@example.com');
+        });
+
+        $this->assertDatabaseHas('line_notification_logs', [
             'event_type' => 'estimate_submitted',
+            'destination_key' => 'estimate',
+            'destination_id' => 'group-estimate',
+            'status' => LineNotificationLog::STATUS_SENT,
         ]);
     }
 
@@ -149,16 +163,16 @@ class LineNotificationTest extends TestCase
         Http::assertNothingSent();
     }
 
-    public function test_it_does_not_retry_or_log_when_estimate_is_blocked_by_whitelist(): void
+    public function test_it_logs_failed_estimate_notification_without_breaking_estimate_submission(): void
     {
         config()->set('services.line.channel_access_token', 'line-token');
         config()->set('services.line.group_id', 'group-default');
         config()->set('services.line.groups.estimate', 'group-estimate');
-        config()->set('services.line.retry_times', 3);
+        config()->set('services.line.retry_times', 2);
         config()->set('services.line.retry_sleep_ms', 0);
 
         Http::fake([
-            'https://api.line.me/v2/bot/message/push' => Http::response([], 200),
+            'https://api.line.me/v2/bot/message/push' => Http::response(['message' => 'Internal error'], 500),
         ]);
 
         $this->post('/estimate', [
@@ -173,10 +187,14 @@ class LineNotificationTest extends TestCase
             'goal' => 'money',
         ])->assertRedirect();
 
-        Http::assertNothingSent();
+        Http::assertSentCount(2);
 
-        $this->assertDatabaseMissing('line_notification_logs', [
+        $this->assertDatabaseHas('line_notification_logs', [
             'event_type' => 'estimate_submitted',
+            'destination_key' => 'estimate',
+            'destination_id' => 'group-estimate',
+            'status' => LineNotificationLog::STATUS_FAILED,
+            'response_status' => 500,
         ]);
     }
 
@@ -571,7 +589,7 @@ class LineNotificationTest extends TestCase
         $response->assertSessionHasErrors('line');
     }
 
-    public function test_it_does_not_redirect_estimate_to_admin_user_id_because_whitelist_blocks_it(): void
+    public function test_it_redirects_estimate_to_admin_user_id_when_test_mode_is_enabled(): void
     {
         config()->set('services.line.channel_access_token', 'line-token');
         config()->set('services.line.test_mode', true);
@@ -596,10 +614,18 @@ class LineNotificationTest extends TestCase
             'goal' => 'money',
         ]);
 
-        Http::assertNothingSent();
+        Http::assertSent(function (HttpRequest $request): bool {
+            $payload = $request->data();
 
-        $this->assertDatabaseMissing('line_notification_logs', [
+            return $request->url() === 'https://api.line.me/v2/bot/message/push'
+                && ($payload['to'] ?? null) === 'admin-user-id';
+        });
+
+        $this->assertDatabaseHas('line_notification_logs', [
             'event_type' => 'estimate_submitted',
+            'destination_key' => 'estimate',
+            'destination_id' => 'admin-user-id',
+            'status' => LineNotificationLog::STATUS_SENT,
         ]);
     }
 
@@ -616,7 +642,7 @@ class LineNotificationTest extends TestCase
 
         $notifier = app(\App\Services\LineNotifier::class);
 
-        $blockedTypes = ['order_submitted', 'order_status_updated', 'estimate_submitted', 'some_random_event'];
+        $blockedTypes = ['order_submitted', 'order_status_updated', 'some_random_event'];
 
         foreach ($blockedTypes as $eventType) {
             $result = $notifier->queueText($eventType, 'test message');
@@ -625,6 +651,31 @@ class LineNotificationTest extends TestCase
 
         Http::assertNothingSent();
         $this->assertDatabaseCount('line_notification_logs', 0);
+    }
+
+    public function test_whitelist_allows_estimate_submitted_event(): void
+    {
+        config()->set('services.line.channel_access_token', 'line-token');
+        config()->set('services.line.group_id', 'group-default');
+        config()->set('services.line.groups.estimate', 'group-estimate');
+        config()->set('services.line.retry_sleep_ms', 0);
+
+        Http::fake([
+            'https://api.line.me/v2/bot/message/push' => Http::response([], 200),
+        ]);
+
+        $notifier = app(\App\Services\LineNotifier::class);
+        $result = $notifier->queueText('estimate_submitted', 'มีลูกค้าใหม่กรอกแบบฟอร์มเลือกเบอร์', null, 'estimate');
+
+        $this->assertNotNull($result);
+        Http::assertSentCount(1);
+
+        $this->assertDatabaseHas('line_notification_logs', [
+            'event_type' => 'estimate_submitted',
+            'destination_key' => 'estimate',
+            'destination_id' => 'group-estimate',
+            'status' => \App\Models\LineNotificationLog::STATUS_SENT,
+        ]);
     }
 
     public function test_whitelist_allows_lottery_completed_event(): void

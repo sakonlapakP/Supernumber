@@ -19,6 +19,7 @@ class LineNotifier
         'rendering_error',
         'article_published',
         'article_shared',   // manual "แชร์ LINE" button on article edit page
+        'estimate_submitted', // customer submitted the number estimate form
     ];
 
     public function isConfigured(?string $destinationKey = null): bool
@@ -34,7 +35,7 @@ class LineNotifier
         ?string $destinationKey = null,
     ): ?LineNotificationLog {
         if (! in_array($eventType, self::ALLOWED_EVENT_TYPES, true)) {
-            Log::warning('LINE notification skipped - not in allowed event types (articles and lottery only)', [
+            Log::warning('LINE notification skipped - not in allowed event types (articles, lottery, and estimate only)', [
                 'event_type' => $eventType,
                 'message_preview' => mb_substr($message, 0, 100),
             ]);
@@ -61,7 +62,7 @@ class LineNotifier
         ?string $destinationKey = null,
     ): ?LineNotificationLog {
         if (! in_array($eventType, self::ALLOWED_EVENT_TYPES, true)) {
-            Log::warning('LINE notification skipped - not in allowed event types (articles and lottery only)', [
+            Log::warning('LINE notification skipped - not in allowed event types (articles, lottery, and estimate only)', [
                 'event_type' => $eventType,
                 'message_count' => count($messages),
             ]);
