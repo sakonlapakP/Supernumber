@@ -330,11 +330,37 @@ class LotterySystemBugFixesTest extends TestCase
         $this->withSession($this->managerSession($manager))
             ->post(route('admin.articles.broadcast-line', $article), [
                 'manual_image_url' => Storage::disk('public')->url($svgPath),
+                'confirmation' => 'confirm',
             ])
             ->assertRedirect()
             ->assertSessionHasErrors('broadcast');
 
         $this->assertFalse($article->fresh()->is_line_broadcasted);
+    }
+
+    public function test_broadcast_line_requires_typing_confirm(): void
+    {
+        Http::fake();
+
+        $article = Article::create([
+            'title' => 'ทดสอบ Broadcast ต้องพิมพ์ confirm',
+            'slug' => 'broadcast-confirm-required',
+            'content' => 'test',
+            'is_published' => true,
+            'is_line_broadcasted' => false,
+        ]);
+
+        $manager = $this->createManager();
+
+        $this->withSession($this->managerSession($manager))
+            ->post(route('admin.articles.broadcast-line', $article), [
+                'confirmation' => 'yes',
+            ])
+            ->assertRedirect()
+            ->assertSessionHasErrors('broadcast');
+
+        $this->assertFalse($article->fresh()->is_line_broadcasted);
+        Http::assertNothingSent();
     }
 
     public function test_broadcast_line_omits_svg_image_on_success(): void
@@ -365,6 +391,7 @@ class LotterySystemBugFixesTest extends TestCase
         $this->withSession($this->managerSession($manager))
             ->post(route('admin.articles.broadcast-line', $article), [
                 'manual_image_url' => Storage::disk('public')->url($svgPath),
+                'confirmation' => 'confirm',
             ])
             ->assertRedirect()
             ->assertSessionHas('status_message');

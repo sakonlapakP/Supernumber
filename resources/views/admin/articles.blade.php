@@ -1341,12 +1341,14 @@
                           <form id="share-social-form-{{ $article->id }}" action="{{ route('admin.articles.share-social', $article) }}" method="POST" style="margin:0;">
                             @csrf
                             <input type="hidden" name="manual_image_url" id="share-social-image-{{ $article->id }}">
-                            <button type="button" id="btn-share-social-{{ $article->id }}" onclick="renderAndShareSocial(this, '{{ $article->id }}', '{{ $article->cover_image_square_path }}', '{{ $article->cover_image_landscape_path }}', '{{ route('admin.articles.upload-rendered-image', $article) }}', '{{ route('admin.articles.report-render-error', $article) }}', {{ $lotteryIsComplete ? 1 : 0 }})" style="width:100%; border:none; background:#fff; color:#1e293b; font-size:14px; font-weight:600; text-align:left; padding:8px 10px; border-radius:8px; cursor:pointer;">Facebook Page</button>
+                            <input type="hidden" name="confirmation" value="">
+                            <button type="button" id="btn-share-social-{{ $article->id }}" data-article-title="{{ $article->title }}" onclick="renderAndShareSocial(this, '{{ $article->id }}', '{{ $article->cover_image_square_path }}', '{{ $article->cover_image_landscape_path }}', '{{ route('admin.articles.upload-rendered-image', $article) }}', '{{ route('admin.articles.report-render-error', $article) }}', {{ $lotteryIsComplete ? 1 : 0 }})" style="width:100%; border:none; background:#fff; color:#1e293b; font-size:14px; font-weight:600; text-align:left; padding:8px 10px; border-radius:8px; cursor:pointer;">Facebook Page</button>
                           </form>
                         @else
-                          <form action="{{ route('admin.articles.share-social', $article) }}" method="POST" style="margin:0;" onsubmit="return confirm('ยืนยันแชร์บทความนี้ไปที่ Facebook Page?')">
+                          <form action="{{ route('admin.articles.share-social', $article) }}" method="POST" style="margin:0;" data-confirm-channel="Facebook Page" data-confirm-title="{{ $article->title }}" data-confirm-warning="บทความนี้จะถูกโพสต์สาธารณะไปยัง Facebook Page ทันที" onsubmit="return handleShareConfirmSubmit(event, this)">
                             @csrf
                             <input type="hidden" name="manual_image_url" value="{{ $article->cover_image_landscape_path ?: ($article->cover_image_path ?: $article->cover_image_square_path) }}">
+                            <input type="hidden" name="confirmation" value="">
                             <button type="submit" style="width:100%; border:none; background:#fff; color:#1e293b; font-size:14px; font-weight:600; text-align:left; padding:8px 10px; border-radius:8px; cursor:pointer;">Facebook Page</button>
                           </form>
                         @endif
@@ -1358,9 +1360,10 @@
                         @if($article->is_line_broadcasted)
                           <button type="button" disabled style="width:100%; border:none; background:#f1f5f9; color:#94a3b8; text-align:left; padding:8px 10px; border-radius:8px; cursor:not-allowed;" title="บทความนี้ถูก Broadcast ไปแล้ว">📢 Broadcast แล้ว</button>
                         @else
-                          <form action="{{ route('admin.articles.broadcast-line', $article) }}" method="POST" style="margin:0;" onsubmit="return confirm('ยืนยันการ Broadcast ส่งหาผู้ติดตามทุกคน?\n\nหากส่งแล้วจะไม่สามารถดึงข้อความกลับได้')">
+                          <form action="{{ route('admin.articles.broadcast-line', $article) }}" method="POST" style="margin:0;" data-confirm-channel="LINE Official (Broadcast ผู้ติดตามทั้งหมด)" data-confirm-title="{{ $article->title }}" data-confirm-warning="ข้อความจะถูกส่งหาผู้ติดตาม LINE Official ทุกคนทันที และไม่สามารถดึงข้อความกลับได้" onsubmit="return handleShareConfirmSubmit(event, this)">
                             @csrf
                             <input type="hidden" name="manual_image_url" value="{{ $article->cover_image_square_path ? \Illuminate\Support\Facades\Storage::disk('public')->url($article->cover_image_square_path) : ($article->cover_image_path ? \Illuminate\Support\Facades\Storage::disk('public')->url($article->cover_image_path) : '') }}">
+                            <input type="hidden" name="confirmation" value="">
                             <button type="submit" style="width:100%; border:none; background:#065f46; color:#fff; text-align:left; padding:8px 10px; border-radius:8px; cursor:pointer; font-weight:600;">📢 Broadcast (ผู้ติดตามทั้งหมด)</button>
                           </form>
                         @endif
@@ -1629,6 +1632,29 @@
             </form>
         </div>
     </div>
+  {{-- Share Confirmation Modal (Facebook Page & LINE Official Broadcast) --}}
+  <div id="share-confirmation-modal" style="display: none; position: fixed; inset: 0; z-index: 2500; background: rgba(15, 23, 42, 0.55); align-items: center; justify-content: center; padding: 16px;">
+    <div style="background: #ffffff; border-radius: 14px; padding: 24px; box-shadow: 0 20px 50px rgba(15, 23, 42, 0.28); width: min(460px, 100%); box-sizing: border-box;">
+      <h2 id="share-confirm-heading" style="margin: 0 0 10px; font-size: 18px; font-weight: 700; color: #0f172a;">⚠️ ยืนยันการแชร์บทความ</h2>
+      <p id="share-confirm-article-title" style="margin: 0 0 12px; padding: 10px 12px; background: #f8fafc; border-left: 4px solid #1877F2; border-radius: 6px; color: #1e293b; font-size: 14px; font-weight: 600;"></p>
+      <p id="share-confirm-warning" style="margin: 0 0 14px; color: #dc2626; font-size: 13px; font-weight: 600; line-height: 1.5;"></p>
+      <label for="share-confirm-input" style="display: block; margin: 0 0 8px; color: #0f172a; font-size: 13px; font-weight: 600;">
+        พิมพ์ <code style="background: #f1f5f9; padding: 2px 6px; border-radius: 4px; color: #dc2626; font-family: monospace;">confirm</code> เพื่อยืนยัน:
+      </label>
+      <input
+        type="text"
+        id="share-confirm-input"
+        placeholder="พิมพ์ confirm"
+        autocomplete="off"
+        style="width: 100%; padding: 10px 12px; border: 1px solid #cbd5e1; border-radius: 8px; font-size: 14px; box-sizing: border-box; margin-bottom: 16px;"
+      >
+      <div style="display: flex; gap: 8px; justify-content: flex-end;">
+        <button type="button" id="share-confirm-cancel-btn" class="admin-button admin-button--ghost">ยกเลิก</button>
+        <button type="button" id="share-confirm-submit-btn" class="admin-button" style="background: #1877F2; color: #fff; border-color: #1877F2; opacity: 0.5; cursor: not-allowed;" disabled>ยืนยันการแชร์</button>
+      </div>
+    </div>
+  </div>
+
   {{-- Hidden elements for canvas rendering --}}
   <div id="render-overlay" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.75); z-index:9999; align-items:center; justify-content:center; flex-direction:column; gap:16px;">
     <p id="render-status" style="color:#fff; font-size:18px; font-weight:600;"></p>
@@ -1732,6 +1758,121 @@
             }
         }
 
+        // --- Modal ยืนยันพิมพ์ "confirm" ก่อนแชร์ไป Facebook Page / LINE Official ---
+        const shareConfirmModal = document.getElementById('share-confirmation-modal');
+        const shareConfirmHeading = document.getElementById('share-confirm-heading');
+        const shareConfirmArticleTitle = document.getElementById('share-confirm-article-title');
+        const shareConfirmWarning = document.getElementById('share-confirm-warning');
+        const shareConfirmInput = document.getElementById('share-confirm-input');
+        const shareConfirmCancelBtn = document.getElementById('share-confirm-cancel-btn');
+        const shareConfirmSubmitBtn = document.getElementById('share-confirm-submit-btn');
+        let shareConfirmResolver = null;
+
+        function closeShareConfirmModal(confirmed) {
+            if (shareConfirmModal) {
+                shareConfirmModal.style.display = 'none';
+            }
+            document.body.style.overflow = 'auto';
+            const resolver = shareConfirmResolver;
+            shareConfirmResolver = null;
+            if (resolver) {
+                resolver(Boolean(confirmed));
+            }
+        }
+
+        function syncShareConfirmButtonState() {
+            if (!shareConfirmInput || !shareConfirmSubmitBtn) return;
+            const isMatch = shareConfirmInput.value.trim().toLowerCase() === 'confirm';
+            shareConfirmSubmitBtn.disabled = !isMatch;
+            shareConfirmSubmitBtn.style.opacity = isMatch ? '1' : '0.5';
+            shareConfirmSubmitBtn.style.cursor = isMatch ? 'pointer' : 'not-allowed';
+        }
+
+        if (shareConfirmInput) {
+            shareConfirmInput.addEventListener('input', syncShareConfirmButtonState);
+            shareConfirmInput.addEventListener('keydown', function(event) {
+                if (event.key === 'Enter' && shareConfirmInput.value.trim().toLowerCase() === 'confirm') {
+                    event.preventDefault();
+                    closeShareConfirmModal(true);
+                } else if (event.key === 'Escape') {
+                    event.preventDefault();
+                    closeShareConfirmModal(false);
+                }
+            });
+        }
+
+        if (shareConfirmCancelBtn) {
+            shareConfirmCancelBtn.addEventListener('click', function() {
+                closeShareConfirmModal(false);
+            });
+        }
+
+        if (shareConfirmSubmitBtn) {
+            shareConfirmSubmitBtn.addEventListener('click', function() {
+                if (shareConfirmInput && shareConfirmInput.value.trim().toLowerCase() === 'confirm') {
+                    closeShareConfirmModal(true);
+                }
+            });
+        }
+
+        if (shareConfirmModal) {
+            shareConfirmModal.addEventListener('click', function(event) {
+                if (event.target === shareConfirmModal) {
+                    closeShareConfirmModal(false);
+                }
+            });
+        }
+
+        window.requestShareConfirm = function(channelLabel, articleTitle, warningText) {
+            if (!shareConfirmModal || !shareConfirmInput) {
+                const typed = window.prompt(`พิมพ์ confirm เพื่อยืนยันการแชร์ไปที่ ${channelLabel}`);
+                return Promise.resolve((typed || '').trim().toLowerCase() === 'confirm');
+            }
+
+            if (shareConfirmResolver) {
+                closeShareConfirmModal(false);
+            }
+
+            shareConfirmHeading.textContent = `⚠️ ยืนยันการแชร์ไปที่ ${channelLabel}`;
+            shareConfirmArticleTitle.textContent = articleTitle || 'บทความนี้';
+            shareConfirmWarning.textContent = warningText || '';
+            shareConfirmInput.value = '';
+            syncShareConfirmButtonState();
+
+            shareConfirmModal.style.display = 'flex';
+            document.body.style.overflow = 'hidden';
+            setTimeout(() => shareConfirmInput.focus(), 20);
+
+            return new Promise((resolve) => {
+                shareConfirmResolver = resolve;
+            });
+        };
+
+        window.handleShareConfirmSubmit = function(event, form) {
+            event.preventDefault();
+            const channel = form.dataset.confirmChannel || 'Social Media';
+            const title = form.dataset.confirmTitle || '';
+            const warning = form.dataset.confirmWarning || '';
+
+            window.requestShareConfirm(channel, title, warning).then((confirmed) => {
+                if (!confirmed) {
+                    return;
+                }
+
+                let confirmInput = form.querySelector('input[name="confirmation"]');
+                if (!confirmInput) {
+                    confirmInput = document.createElement('input');
+                    confirmInput.type = 'hidden';
+                    confirmInput.name = 'confirmation';
+                    form.appendChild(confirmInput);
+                }
+                confirmInput.value = 'confirm';
+                form.submit();
+            });
+
+            return false;
+        };
+
         /**
          * ฟังก์ชันแปลงรูปและแชร์ไป Facebook Page
          * squarePath = cover_image_square_path, landscapePath = cover_image_landscape_path
@@ -1745,9 +1886,26 @@
 
             const form = document.getElementById('share-social-form-' + articleId);
             const imageInput = document.getElementById('share-social-image-' + articleId);
+            const articleTitle = button?.dataset?.articleTitle || '';
 
-            if (!confirm('ยืนยันแปลงรูปเป็น PNG และแชร์ไปที่ Facebook Page?')) {
+            const confirmed = await window.requestShareConfirm(
+                'Facebook Page',
+                articleTitle,
+                'ระบบจะแปลงรูปผลหวยเป็น PNG และโพสต์สาธารณะไปยัง Facebook Page ทันที'
+            );
+            if (!confirmed) {
                 return;
+            }
+
+            if (form) {
+                let confirmInput = form.querySelector('input[name="confirmation"]');
+                if (!confirmInput) {
+                    confirmInput = document.createElement('input');
+                    confirmInput.type = 'hidden';
+                    confirmInput.name = 'confirmation';
+                    form.appendChild(confirmInput);
+                }
+                confirmInput.value = 'confirm';
             }
 
             button.disabled = true;
@@ -1833,11 +1991,24 @@
                 return window.renderAndShareSocial(button, articleId, imagePath, uploadUrl, reportUrl);
             }
             
-            // For broadcast, we show confirmation before rendering
+            // For broadcast, we show typed confirmation before rendering
             if (prefix === 'broadcast') {
-                if (!confirm('ยืนยันการ Broadcast ส่งหาผู้ติดตามทุกคน? หากส่งแล้วจะไม่สามารถดึงข้อความกลับได้')) {
+                const confirmed = await window.requestShareConfirm(
+                    'LINE Official (Broadcast ผู้ติดตามทั้งหมด)',
+                    button?.dataset?.articleTitle || '',
+                    'ข้อความจะถูกส่งหาผู้ติดตาม LINE Official ทุกคนทันที และไม่สามารถดึงข้อความกลับได้'
+                );
+                if (!confirmed) {
                     return;
                 }
+                let confirmInput = form.querySelector('input[name="confirmation"]');
+                if (!confirmInput) {
+                    confirmInput = document.createElement('input');
+                    confirmInput.type = 'hidden';
+                    confirmInput.name = 'confirmation';
+                    form.appendChild(confirmInput);
+                }
+                confirmInput.value = 'confirm';
             }
 
             // ตรวจสอบว่าเป็นบทความทั่วไปหรือไม่

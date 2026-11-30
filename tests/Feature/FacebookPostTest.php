@@ -109,6 +109,7 @@ class FacebookPostTest extends TestCase
             ->withSession($this->managerSession($manager))
             ->post(route('admin.articles.share-social', $article), [
                 'manual_image_url' => 'articles/2026/fb-only-route-test.png',
+                'confirmation' => 'confirm',
             ]);
 
         $response
@@ -138,6 +139,40 @@ class FacebookPostTest extends TestCase
                 && str_contains($data['message'] ?? '', 'FB Only Route Test')
                 && ($data['link'] ?? '') === $articleUrl;
         });
+    }
+
+    public function test_share_social_route_requires_typing_confirm(): void
+    {
+        Http::fake();
+
+        $manager = User::factory()->create([
+            'username' => 'manager-fb-confirm-required',
+            'role' => User::ROLE_MANAGER,
+            'is_active' => true,
+        ]);
+
+        $article = Article::create([
+            'title' => 'FB Confirm Required Test',
+            'slug' => 'fb-confirm-required-test',
+            'excerpt' => 'Short excerpt',
+            'content' => 'Content',
+            'is_published' => true,
+        ]);
+
+        $this->withSession($this->managerSession($manager))
+            ->post(route('admin.articles.share-social', $article), [
+                'manual_image_url' => 'articles/2026/fb-confirm.png',
+            ])
+            ->assertRedirect()
+            ->assertSessionHasErrors('share_social');
+
+        Http::assertNothingSent();
+
+        $this->withSession($this->managerSession($manager))
+            ->get(route('admin.articles'))
+            ->assertOk()
+            ->assertSee('id="share-confirmation-modal"', false)
+            ->assertSee('id="share-confirm-input"', false);
     }
 
     /**

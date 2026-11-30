@@ -4366,6 +4366,10 @@ Route::prefix('admin')->name('admin.')->group(function () use (
 
     Route::post('/articles/{article}/broadcast-line', function (Request $request, \App\Models\Article $article) use ($ensureAdmin) {
         if ($redirect = $ensureAdmin()) return $redirect;
+
+        if (strtolower(trim((string) $request->input('confirmation', ''))) !== 'confirm') {
+            return back()->withErrors(['broadcast' => 'กรุณาพิมพ์ confirm เพื่อยืนยันก่อน Broadcast ไปยัง LINE Official']);
+        }
         
         if ($article->is_line_broadcasted) {
             return back()->withErrors(['broadcast' => 'บทความนี้ถูก Broadcast ไปแล้ว']);
@@ -4445,9 +4449,13 @@ Route::prefix('admin')->name('admin.')->group(function () use (
         return back()->with('status_message', 'Broadcast ข้อความเรียบร้อยแล้ว');
     })->name('articles.broadcast-line');
 
-    Route::post('/articles/{article}/share-fb', function (Article $article) use ($ensureAdmin) {
+    Route::post('/articles/{article}/share-fb', function (Request $request, Article $article) use ($ensureAdmin) {
         if ($redirect = $ensureAdmin()) {
             return $redirect;
+        }
+
+        if (strtolower(trim((string) $request->input('confirmation', ''))) !== 'confirm') {
+            return back()->withErrors(['fb_share' => 'กรุณาพิมพ์ confirm เพื่อยืนยันก่อนแชร์ไปที่ Facebook Page']);
         }
         
         $res = app(\App\Services\FacebookPagePoster::class)->postArticle($article, request('manual_image_url'));
@@ -4462,6 +4470,10 @@ Route::prefix('admin')->name('admin.')->group(function () use (
     Route::post('/articles/{article}/share-social', function (Request $request, Article $article) use ($ensureAdmin) {
         if ($redirect = $ensureAdmin()) {
             return $redirect;
+        }
+
+        if (strtolower(trim((string) $request->input('confirmation', ''))) !== 'confirm') {
+            return back()->withErrors(['share_social' => 'กรุณาพิมพ์ confirm เพื่อยืนยันก่อนแชร์ไปที่ Facebook Page']);
         }
 
         $manualImagePath = trim((string) $request->input('manual_image_url', ''));
