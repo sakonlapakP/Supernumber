@@ -265,15 +265,34 @@
               5 => 'พฤษภาคม', 6 => 'มิถุนายน', 7 => 'กรกฎาคม', 8 => 'สิงหาคม',
               9 => 'กันยายน', 10 => 'ตุลาคม', 11 => 'พฤศจิกายน', 12 => 'ธันวาคม'
           ];
-          $thaiDateLabel = $drawDate
-              ? $drawDate->format('j') . ' ' . ($thaiMonths[(int) $drawDate->format('n')] ?? $drawDate->format('m')) . ' ' . ((int) $drawDate->format('Y') + 543)
-              : '-';
+          $formatThaiDrawDate = static function ($date) use ($thaiMonths): string {
+              if (! $date) {
+                  return '-';
+              }
+
+              return $date->format('j') . ' ' . ($thaiMonths[(int) $date->format('n')] ?? $date->format('m')) . ' ' . ((int) $date->format('Y') + 543);
+          };
+          $thaiDateLabel = $formatThaiDrawDate($drawDate);
+          $availableLotteryDraws = \App\Models\LotteryResult::query()
+              ->select(['id', 'draw_date', 'source_draw_date', 'is_complete'])
+              ->where(function ($query) use ($lotteryResult): void {
+                  $query->where('is_complete', true)
+                      ->orWhere('id', $lotteryResult->id)
+                      ->orWhereHas('prizes');
+              })
+              ->orderByRaw('COALESCE(source_draw_date, draw_date) DESC')
+              ->orderByDesc('id')
+              ->limit(48)
+              ->get();
+          if (! $availableLotteryDraws->contains('id', $lotteryResult->id)) {
+              $availableLotteryDraws->prepend($lotteryResult);
+          }
           $lotteryFooterTemplate = trim((string) config('services.lottery.article_footer', ''));
           $lotteryFooterText = $lotteryFooterTemplate !== ''
               ? str_replace(
                   ['{updated_at}', '{draw_date}', '{thai_draw_date}'],
                   [
-                      optional($lotteryResult->fetched_at)->timezone('Asia/Bangkok')->format('d/m/Y H:i') ?: '-',
+                      $lotteryResult->fetched_at?->timezone('Asia/Bangkok')?->format('d/m/Y H:i') ?: '-',
                       $drawDate ? $drawDate->format('d/m/Y') : '-',
                       $thaiDateLabel,
                   ],
@@ -289,9 +308,28 @@
         <div class="article-detail__content">
           <section class="lottery-checker" style="margin-top: 0;">
             <h2 class="lottery-checker__title">ตรวจผลสลากกินแบ่งรัฐบาล</h2>
-            <p class="lottery-checker__subtitle">กรอกเลขสลาก 6 หลัก เพื่อตรวจรางวัลในงวดนี้</p>
+            <p class="lottery-checker__subtitle">กรอกเลขสลาก 6 หลัก เพื่อตรวจรางวัล</p>
 
             <form id="lottery-checker-form" class="lottery-checker__form" onsubmit="event.preventDefault(); checkTicket();">
+              <div class="lottery-checker__draw-picker">
+                <label for="lottery-draw-select" class="lottery-checker__draw-label">งวดประจำวันที่</label>
+                <select
+                  id="lottery-draw-select"
+                  class="lottery-checker__select"
+                  onchange="handleDrawChange();"
+                  aria-label="เลือกงวดประจำวันที่"
+                >
+                  @foreach($availableLotteryDraws as $drawOption)
+                    @php
+                      $optionDate = $drawOption->source_draw_date ?? $drawOption->draw_date;
+                      $optionLabel = $formatThaiDrawDate($optionDate);
+                    @endphp
+                    <option value="{{ $drawOption->id }}" @selected($drawOption->id === $lotteryResult->id)>
+                      {{ $optionLabel }}
+                    </option>
+                  @endforeach
+                </select>
+              </div>
               <div class="lottery-checker__input-wrapper">
                 <input
                   type="text"
@@ -320,12 +358,25 @@
           </section>
 
           <script>
+            function handleDrawChange() {
+              const resultEl = document.getElementById('lottery-checker-result');
+              if (resultEl) {
+                resultEl.style.display = 'none';
+                resultEl.className = 'lottery-checker__result';
+              }
+            }
+
             async function checkTicket() {
               const inputEl = document.getElementById('lottery-ticket-number');
+              const drawSelectEl = document.getElementById('lottery-draw-select');
               const btnEl = document.getElementById('lottery-checker-btn');
               const spinnerEl = document.getElementById('lottery-checker-spinner');
               const resultEl = document.getElementById('lottery-checker-result');
               const ticketNumber = inputEl.value.trim();
+              const selectedDrawId = drawSelectEl ? Number(drawSelectEl.value) : {{ $lotteryResult->id }};
+              const selectedDrawLabel = drawSelectEl && drawSelectEl.selectedIndex >= 0
+                ? drawSelectEl.options[drawSelectEl.selectedIndex].text.trim()
+                : @json($thaiDateLabel);
 
               if (!/^[0-9]{6}$/.test(ticketNumber)) {
                 alert('กรุณากรอกตัวเลขให้ครบ 6 หลัก');
@@ -347,7 +398,7 @@
                   },
                   body: JSON.stringify({
                     number: ticketNumber,
-                    lottery_result_id: {{ $lotteryResult->id }}
+                    lottery_result_id: selectedDrawId
                   })
                 });
 
@@ -370,13 +421,15 @@
                   });
                   resultEl.innerHTML = `
                     <h3 class="lottery-checker__result-title">🎉 ยินดีด้วยค่ะ! คุณถูกรางวัล</h3>
+                    <p class="lottery-checker__result-draw">งวดประจำวันที่ ${selectedDrawLabel}</p>
                     <div class="lottery-checker__result-detail">${prizeHtml}</div>
                   `;
                 } else {
                   resultEl.classList.add('is-lost');
                   resultEl.innerHTML = `
-                    <h3 class="lottery-checker__result-title">💸 เสียใจด้วยค่ะ</h3>
-                    <p class="lottery-checker__result-detail">คุณไม่ถูกรางวัลในงวดนี้ พยายามใหม่อีกครั้งในงวดหน้าคู่กับเบอร์มงคลนะคะ</p>
+                    <h3 class="lottery-checker__result-title">เสียใจด้วยค่ะ</h3>
+                    <p class="lottery-checker__result-draw">งวดประจำวันที่ ${selectedDrawLabel}</p>
+                    <p class="lottery-checker__result-detail">คุณไม่ถูกรางวัลในงวดนี้ พยายามใหม่อีกครั้งในงวดหน้านะคะ</p>
                   `;
                 }
 

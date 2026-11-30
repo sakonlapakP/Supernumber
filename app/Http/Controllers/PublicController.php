@@ -573,10 +573,32 @@ class PublicController extends Controller
         $prizes = $result->prizes;
         $matchedPrizes = [];
 
+        $extractNumbers = static function (string $prizeNameNeedle, string $payloadKey, ?string $excludeNeedle = null) use ($prizes, $result): array {
+            $fromPrizes = $prizes
+                ->filter(function ($p) use ($prizeNameNeedle, $excludeNeedle): bool {
+                    $name = (string) $p->prize_name;
+                    if (! str_contains($name, $prizeNameNeedle)) {
+                        return false;
+                    }
+                    if ($excludeNeedle !== null && str_contains($name, $excludeNeedle)) {
+                        return false;
+                    }
+                    return true;
+                })
+                ->pluck('prize_number')
+                ->map(fn ($num) => trim((string) $num))
+                ->filter(fn (string $num) => $num !== '')
+                ->all();
+
+            $fromPayload = $result->extractPayloadPrizeNumbers($payloadKey);
+
+            return array_values(array_unique(array_merge($fromPrizes, $fromPayload)));
+        };
+
         // 1. รางวัลที่ 1
-        $firstPrizeObj = $prizes->first(fn($p) => str_contains($p->prize_name, 'รางวัลที่ 1'));
-        $firstPrize = $firstPrizeObj ? trim($firstPrizeObj->prize_number) : null;
-        if ($firstPrize && $number === $firstPrize) {
+        $firstPrizes = $extractNumbers('รางวัลที่ 1', 'first', 'ข้างเคียง');
+        $firstPrize = $firstPrizes[0] ?? null;
+        if ($firstPrize && in_array($number, $firstPrizes, true)) {
             $matchedPrizes[] = [
                 'name' => 'รางวัลที่ 1',
                 'reward' => '6,000,000 บาท',
@@ -584,7 +606,10 @@ class PublicController extends Controller
         }
 
         // 2. ข้างเคียงรางวัลที่ 1
-        $nearNumbers = LotteryResult::deriveNearFirstNumbers($firstPrize);
+        $nearNumbers = array_values(array_unique(array_merge(
+            $extractNumbers('ข้างเคียง', 'near1'),
+            LotteryResult::deriveNearFirstNumbers($firstPrize)
+        )));
         if ($nearNumbers !== [] && in_array($number, $nearNumbers, true)) {
             $matchedPrizes[] = [
                 'name' => 'รางวัลข้างเคียงรางวัลที่ 1',
@@ -592,8 +617,25 @@ class PublicController extends Controller
             ];
         }
 
-        // 3. เลขหน้า 3 ตัว
-        $frontThree = $prizes->filter(fn($p) => str_contains($p->prize_name, 'เลขหน้า 3 ตัว'))->pluck('prize_number')->map(fn($num) => trim($num))->all();
+        // 3. รางวัลที่ 2 - 5 (6 หลักตรง)
+        $exactSixDigitTiers = [
+            ['needle' => 'รางวัลที่ 2', 'key' => 'second', 'reward' => '200,000 บาท'],
+            ['needle' => 'รางวัลที่ 3', 'key' => 'third', 'reward' => '80,000 บาท'],
+            ['needle' => 'รางวัลที่ 4', 'key' => 'fourth', 'reward' => '40,000 บาท'],
+            ['needle' => 'รางวัลที่ 5', 'key' => 'fifth', 'reward' => '20,000 บาท'],
+        ];
+        foreach ($exactSixDigitTiers as $tier) {
+            $tierNumbers = $extractNumbers($tier['needle'], $tier['key']);
+            if ($tierNumbers !== [] && in_array($number, $tierNumbers, true)) {
+                $matchedPrizes[] = [
+                    'name' => $tier['needle'],
+                    'reward' => $tier['reward'],
+                ];
+            }
+        }
+
+        // 4. เลขหน้า 3 ตัว
+        $frontThree = $extractNumbers('เลขหน้า 3 ตัว', 'last3f');
         $inputFrontThree = substr($number, 0, 3);
         if (in_array($inputFrontThree, $frontThree, true)) {
             $matchedPrizes[] = [
@@ -602,8 +644,8 @@ class PublicController extends Controller
             ];
         }
 
-        // 4. เลขท้าย 3 ตัว
-        $backThree = $prizes->filter(fn($p) => str_contains($p->prize_name, 'เลขท้าย 3 ตัว'))->pluck('prize_number')->map(fn($num) => trim($num))->all();
+        // 5. เลขท้าย 3 ตัว
+        $backThree = $extractNumbers('เลขท้าย 3 ตัว', 'last3b');
         $inputBackThree = substr($number, 3, 3);
         if (in_array($inputBackThree, $backThree, true)) {
             $matchedPrizes[] = [
@@ -612,11 +654,10 @@ class PublicController extends Controller
             ];
         }
 
-        // 5. เลขท้าย 2 ตัว
-        $lastTwoObj = $prizes->first(fn($p) => str_contains($p->prize_name, 'เลขท้าย 2 ตัว'));
-        $lastTwo = $lastTwoObj ? trim($lastTwoObj->prize_number) : null;
+        // 6. เลขท้าย 2 ตัว
+        $lastTwoNumbers = $extractNumbers('เลขท้าย 2 ตัว', 'last2');
         $inputLastTwo = substr($number, 4, 2);
-        if ($lastTwo && $inputLastTwo === $lastTwo) {
+        if (in_array($inputLastTwo, $lastTwoNumbers, true)) {
             $matchedPrizes[] = [
                 'name' => 'รางวัลเลขท้าย 2 ตัว',
                 'reward' => '2,000 บาท',

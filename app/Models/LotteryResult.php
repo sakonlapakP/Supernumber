@@ -151,6 +151,42 @@ class LotteryResult extends Model
     }
 
     /**
+     * Extract trimmed prize numbers for a GLO payload key (e.g. first, second, third, fourth, fifth, near1, last3f, last3b, last2).
+     *
+     * @return array<int, string>
+     */
+    public function extractPayloadPrizeNumbers(string $key): array
+    {
+        $payload = is_array($this->source_payload) ? $this->source_payload : [];
+        $data = data_get($payload, 'response.data') ?? data_get($payload, 'data', []);
+        if (! is_array($data)) {
+            return [];
+        }
+
+        $rawNumbers = data_get($data, "{$key}.number", []);
+        if (is_scalar($rawNumbers)) {
+            $rawNumbers = [$rawNumbers];
+        }
+        if (! is_array($rawNumbers)) {
+            return [];
+        }
+
+        $numbers = [];
+        foreach ($rawNumbers as $item) {
+            $value = is_array($item) ? data_get($item, 'value') : $item;
+            if (! is_scalar($value)) {
+                continue;
+            }
+            $trimmed = trim((string) $value);
+            if ($trimmed !== '') {
+                $numbers[] = $trimmed;
+            }
+        }
+
+        return array_values(array_unique($numbers));
+    }
+
+    /**
      * @return array<int, string>
      */
     public static function deriveNearFirstNumbers(?string $firstPrize): array

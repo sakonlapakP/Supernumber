@@ -438,6 +438,9 @@ class LotterySystemBugFixesTest extends TestCase
             ->assertSee('คำแนะนำเพิ่มเติมจากแอดมิน')
             ->assertDontSee('class="article-lottery"', false)
             ->assertSee('lottery-checker-form', false)
+            ->assertSee('คุณไม่ถูกรางวัลในงวดนี้ พยายามใหม่อีกครั้งในงวดหน้านะคะ')
+            ->assertDontSee('คู่กับเบอร์มงคล')
+            ->assertDontSee('💸')
             ->assertSee('อัปเดตล่าสุด 01/05/2026 16:15 น. งวด 1 พฤษภาคม 2569')
             ->assertSee('999999 000001')
             ->assertSee('property="og:image:type" content="image/png"', false);

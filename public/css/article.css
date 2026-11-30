@@ -1584,6 +1584,57 @@
   margin: 0 auto;
 }
 
+.lottery-checker__draw-picker {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.lottery-checker__draw-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: #6d5f52;
+}
+
+.lottery-checker__select {
+  width: 100%;
+  padding: 11px 40px 11px 16px;
+  font-size: 16px;
+  font-weight: 700;
+  font-family: inherit;
+  text-align: center;
+  text-align-last: center;
+  color: #3a2b1d;
+  background-color: #fbf5e8;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%236d5f52' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 14px center;
+  background-size: 16px 16px;
+  border: 1.5px solid rgba(180, 134, 62, 0.35);
+  border-radius: 12px;
+  appearance: none;
+  -webkit-appearance: none;
+  cursor: pointer;
+  outline: none;
+  transition: all 0.2s ease;
+}
+
+.lottery-checker__select:focus {
+  border-color: #d8a34a;
+  box-shadow: 0 0 0 4px rgba(216, 163, 74, 0.15);
+  background-color: #fffdf9;
+}
+
+.article-detail__content .lottery-checker__result-draw {
+  margin: 0 0 8px;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: #6d5f52;
+}
+
 .lottery-checker__input-wrapper {
   position: relative;
   width: 100%;

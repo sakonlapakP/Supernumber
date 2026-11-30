@@ -18,7 +18,7 @@
   $thaiDateLabel = $drawDate
       ? $drawDate->format('j') . ' ' . ($thaiMonths[(int) $drawDate->format('n')] ?? $drawDate->format('m')) . ' ' . ((int) $drawDate->format('Y') + 543)
       : '-';
-  $updatedAtLabel = optional($lotteryResult->fetched_at)->timezone('Asia/Bangkok')->format('d/m/Y H:i') ?: now('Asia/Bangkok')->format('d/m/Y H:i');
+  $updatedAtLabel = $lotteryResult->fetched_at?->timezone('Asia/Bangkok')?->format('d/m/Y H:i') ?: now('Asia/Bangkok')->format('d/m/Y H:i');
   $prizes = $lotteryResult->relationLoaded('prizes') ? $lotteryResult->prizes : $lotteryResult->prizes()->get();
   $pickFirstPrizeNumber = static function (string $nameNeedle, string $fallback = '-') use ($prizes): string {
       $prize = $prizes->first(fn ($item) => str_contains((string) data_get($item, 'prize_name', ''), $nameNeedle));
