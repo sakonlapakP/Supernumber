@@ -14,6 +14,7 @@
 | `slug` | string | URL slug |
 | `is_published` | boolean | เผยแพร่แล้วหรือไม่ |
 | `published_at` | timestamp | เวลาเผยแพร่ (null = ทันที) |
+| `content_updated_at` | timestamp | เวลาที่แก้ไขเนื้อหา/รูปปกล่าสุด (อัปเดตอัตโนมัติใน `Article::booted`) |
 | `is_auto_post` | boolean | ให้ระบบ auto-post ไป Facebook/LINE หรือไม่ |
 | `notified_at` | timestamp | เวลาที่ส่ง notification แล้ว (null = ยังไม่ส่ง) |
 | `is_line_broadcasted` | boolean | broadcast ไป LINE followers แล้วหรือยัง |

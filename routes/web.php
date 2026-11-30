@@ -3505,12 +3505,34 @@ Route::prefix('admin')->name('admin.')->group(function () use (
 
         try {
             Artisan::call('migrate', ['--force' => true]);
+            $migrateOutput = trim(Artisan::output());
+
             Artisan::call('view:clear');
+            $viewClearOutput = trim(Artisan::output());
+
             Artisan::call('cache:clear');
-            $output = Artisan::output();
-            return "Database expanded and Cache cleared successfully!<br><pre>" . $output . "</pre><br><a href='" . route('admin.articles') . "'>กลับหน้าบทความ</a>";
-        } catch (\Exception $e) {
-            return "Migration Error: " . $e->getMessage();
+            $cacheClearOutput = trim(Artisan::output());
+
+            $columnType = 'unknown';
+            if (Schema::hasTable('articles') && Schema::hasColumn('articles', 'content_updated_at')) {
+                $driver = DB::connection()->getDriverName();
+                if (in_array($driver, ['mysql', 'mariadb'], true)) {
+                    $col = DB::selectOne("SHOW COLUMNS FROM `articles` LIKE 'content_updated_at'");
+                    $columnType = (string) ($col->Type ?? 'unknown');
+                } else {
+                    $columnType = (string) Schema::getColumnType('articles', 'content_updated_at');
+                }
+            }
+
+            $output = implode("\n", array_filter([
+                "=== migrate ===\n" . ($migrateOutput !== '' ? $migrateOutput : '(no output)'),
+                "=== cache ===\n" . trim($viewClearOutput . "\n" . $cacheClearOutput),
+                "=== schema check ===\narticles.content_updated_at: {$columnType}",
+            ]));
+
+            return "Database expanded and Cache cleared successfully!<br><pre>" . e($output) . "</pre><br><a href='" . route('admin.line-settings') . "'>กลับหน้าตั้งค่า API</a> | <a href='" . route('admin.articles') . "'>กลับหน้าบทความ</a>";
+        } catch (\Throwable $e) {
+            return "Migration Error: " . e($e->getMessage());
         }
     });
 
