@@ -3372,9 +3372,23 @@ Route::prefix('admin')->name('admin.')->group(function () use (
 
             // Detect "Refused" = API hasn't updated yet — treat as warning, not success
             $isRefused = str_contains($output, 'Refused:');
-            $statusMessage = $isRefused
-                ? '⚠️ API ของ กอล. ยังไม่อัปเดตผลหวยงวดนี้ กรุณารอสักครู่แล้วลองใหม่'
-                : 'ดึงผลหวยเรียบร้อยแล้ว';
+            $lineStatusLine = null;
+            foreach (preg_split('/\r\n|\r|\n/', $output) ?: [] as $line) {
+                $trimmedLine = trim($line);
+                if (str_starts_with($trimmedLine, 'LINE:')) {
+                    $lineStatusLine = $trimmedLine;
+                }
+            }
+
+            if ($isRefused) {
+                $statusMessage = '⚠️ API ของ กอล. ยังไม่อัปเดตผลหวยงวดนี้ (จึงยังไม่ส่งแจ้งเตือน LINE) กรุณารอสักครู่แล้วลองใหม่';
+            } elseif (str_contains($output, 'Attempted to overwrite complete result with partial data')) {
+                $statusMessage = '⚠️ ข้ามการอัปเดตและไม่ส่ง LINE — ข้อมูลจาก API ไม่ครบ (ป้องกันทับผลที่สมบูรณ์แล้ว)';
+            } else {
+                $statusMessage = $lineStatusLine !== null
+                    ? 'ดึงผลหวยเรียบร้อยแล้ว | ' . $lineStatusLine
+                    : 'ดึงผลหวยเรียบร้อยแล้ว';
+            }
 
             return redirect()
                 ->route('admin.line-settings')

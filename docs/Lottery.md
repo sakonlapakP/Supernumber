@@ -290,6 +290,14 @@ Use `{placeholder}` in `LOTTERY_MSG_LINE`:
 🔢 เลขท้าย 2 ตัว: 34
 ```
 
+### Status & Skip Reason Reporting
+เมื่อรัน `lottery:fetch-latest` หรือกดปุ่ม "เรียก Lottery API ทันที" ในหน้าตั้งค่า API ระบบจะแสดงบรรทัด `LINE: ...` ทั้งใน log output และแถบแจ้งเตือนด้านบน:
+- ส่งสำเร็จ: ระบุปลายทาง (Group ID หรือ User ID เมื่อเปิดโหมดทดสอบ)
+- ข้ามเพราะงวดนี้เคยบันทึกผลครบแล้ว (ป้องกันส่งซ้ำ)
+- ข้ามเพราะผลรางวัลยังไม่ครบทั้ง 6 รางวัล
+- ไม่ได้ส่งเพราะยังไม่ได้ตั้งค่า `LINE_CHANNEL_ACCESS_TOKEN` หรือ Group ID
+- ส่งไม่สำเร็จ: แสดงข้อความ error จาก LINE API
+
 ---
 
 ## Common Operations

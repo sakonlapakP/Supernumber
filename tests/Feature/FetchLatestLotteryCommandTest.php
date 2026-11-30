@@ -496,6 +496,67 @@ class FetchLatestLotteryCommandTest extends TestCase
         $this->assertSame('ตรวจหวยรัฐบาล งวดประจำวันที่ 1 เมษายน 2569 ผลสลากกินแบ่งรัฐบาล', $article->title);
     }
 
+    public function test_it_outputs_reason_when_line_is_skipped_for_already_complete_draw(): void
+    {
+        Carbon::setTestNow(Carbon::create(2026, 4, 1, 16, 20, 0, 'Asia/Bangkok'));
+
+        $result = LotteryResult::query()->create([
+            'draw_date' => '2026-04-01',
+            'source_draw_date' => '2026-04-01',
+            'source_draw_date_text' => '01/04/2569',
+            'is_complete' => true,
+            'fetched_at' => now(),
+            'source_payload' => [],
+        ]);
+        $this->seedPrizes($result);
+
+        Http::fake([
+            'https://www.glo.or.th/api/lottery/getLatestLottery' => Http::response($this->completePrizePayload(), 200),
+        ]);
+
+        $this->artisan('lottery:fetch-latest', ['--force' => true])
+            ->expectsOutputToContain('LINE: ไม่ได้ส่งแจ้งเตือน — งวด 2026-04-01 เคยบันทึกผลครบและแจ้งเตือนไปแล้ว')
+            ->assertExitCode(0);
+    }
+
+    public function test_it_outputs_reason_when_line_is_skipped_because_prizes_are_incomplete(): void
+    {
+        Carbon::setTestNow(Carbon::create(2026, 4, 1, 16, 0, 0, 'Asia/Bangkok'));
+
+        Http::fake([
+            'https://www.glo.or.th/api/lottery/getLatestLottery' => Http::response([
+                'date' => '01/04/2569',
+                'data' => [
+                    ['name' => 'รางวัลที่ 1', 'number' => '123456'],
+                    ['name' => 'เลขท้าย 2 ตัว', 'number' => '12'],
+                ],
+            ], 200),
+        ]);
+
+        $this->artisan('lottery:fetch-latest', ['--force' => true])
+            ->expectsOutputToContain('LINE: ไม่ได้ส่งแจ้งเตือน — ผลรางวัลยังไม่ครบทั้ง 6 รางวัล (พบ 2 รางวัล)')
+            ->assertExitCode(0);
+    }
+
+    public function test_it_outputs_reason_when_line_credentials_are_missing(): void
+    {
+        Carbon::setTestNow(Carbon::create(2026, 4, 1, 16, 0, 0, 'Asia/Bangkok'));
+        config()->set('services.line.channel_access_token', '');
+        config()->set('services.line.group_id', '');
+        config()->set('services.line.groups.lottery', '');
+
+        // Bind real LineLotteryNotifier for this test so sendCompleted returns null due to missing config
+        $this->app->forgetInstance(\App\Services\LineLotteryNotifier::class);
+
+        Http::fake([
+            'https://www.glo.or.th/api/lottery/getLatestLottery' => Http::response($this->completePrizePayload(), 200),
+        ]);
+
+        $this->artisan('lottery:fetch-latest', ['--force' => true])
+            ->expectsOutputToContain('LINE: ไม่ได้ส่งแจ้งเตือน — ยังไม่ได้ตั้งค่า LINE_CHANNEL_ACCESS_TOKEN หรือ Group ID')
+            ->assertExitCode(0);
+    }
+
     private function completePrizeObjectPayload(string $date = '01/04/2569'): array
     {
         return [

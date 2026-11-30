@@ -150,10 +150,32 @@ class FetchLatestLotteryCommand extends Command
                         app(LineLotteryNotifier::class)->notifyAdminArticleReady($article, $targetDate);
                     }
 
-                    app(LineLotteryNotifier::class)->sendCompleted($result);
+                    $lineLog = app(LineLotteryNotifier::class)->sendCompleted($result);
+
+                    if ($lineLog === null) {
+                        $lineNotifier = app(\App\Services\LineNotifier::class);
+                        $reason = ! $lineNotifier->isConfigured('lottery')
+                            ? 'ยังไม่ได้ตั้งค่า LINE_CHANNEL_ACCESS_TOKEN หรือ Group ID'
+                            : 'ระบบข้ามการส่งแจ้งเตือน (ตรวจสอบ Log เพิ่มเติม)';
+                        $this->warn("LINE: ไม่ได้ส่งแจ้งเตือน — {$reason}");
+                    } elseif ($lineLog->status === LineNotificationLog::STATUS_SENT) {
+                        $modeLabel = config('services.line.test_mode', false) ? ' [โหมดทดสอบ]' : '';
+                        $this->info("LINE: ส่งแจ้งเตือนผลหวยสำเร็จ (ปลายทาง: {$lineLog->destination_id}{$modeLabel})");
+                    } elseif ($lineLog->status === LineNotificationLog::STATUS_FAILED) {
+                        $errorDetail = $lineLog->error_message ?: 'ไม่ทราบสาเหตุ';
+                        $this->warn("LINE: ส่งแจ้งเตือนไม่สำเร็จ — {$errorDetail}");
+                    } else {
+                        $this->line("LINE: บันทึกคิวแจ้งเตือนแล้ว (สถานะ: {$lineLog->status})");
+                    }
                 } catch (\Throwable $e) {
                     Log::error("Failed to send lottery completion notifications: " . $e->getMessage());
+                    $this->warn("LINE: ส่งแจ้งเตือนไม่สำเร็จ — {$e->getMessage()}");
                 }
+            } elseif ($wasAlreadyComplete) {
+                $this->line("LINE: ไม่ได้ส่งแจ้งเตือน — งวด {$targetDate->toDateString()} เคยบันทึกผลครบและแจ้งเตือนไปแล้ว (ระบบป้องกันส่งซ้ำ)");
+            } else {
+                $prizeCount = count($prizeRows);
+                $this->line("LINE: ไม่ได้ส่งแจ้งเตือน — ผลรางวัลยังไม่ครบทั้ง 6 รางวัล (พบ {$prizeCount} รางวัล)");
             }
 
         } catch (\Throwable $e) {

@@ -118,6 +118,39 @@ class AdminLineSettingsTest extends TestCase
         $response->assertSessionHas('lottery_force_output');
     }
 
+    public function test_manager_force_fetch_lottery_includes_line_skip_reason_in_status_message(): void
+    {
+        $envPath = storage_path('framework/testing/line-settings-force-lottery-reason.env');
+        file_put_contents($envPath, "LINE_CHANNEL_ACCESS_TOKEN=token\nLINE_CHANNEL_SECRET=secret\nLINE_GROUP_ID=group\n");
+
+        $this->app->instance(EnvironmentEditor::class, new EnvironmentEditor($envPath));
+
+        $manager = User::factory()->create([
+            'username' => 'manager-line-force-lottery-reason',
+            'role' => User::ROLE_MANAGER,
+            'is_active' => true,
+        ]);
+
+        Artisan::shouldReceive('call')
+            ->once()
+            ->with('lottery:fetch-latest', ['--force' => true])
+            ->andReturn(0);
+        Artisan::shouldReceive('output')
+            ->once()
+            ->andReturn("Database updated for 2026-11-16\nLINE: ไม่ได้ส่งแจ้งเตือน — งวด 2026-11-16 เคยบันทึกผลครบและแจ้งเตือนไปแล้ว (ระบบป้องกันส่งซ้ำ)\n");
+
+        $response = $this
+            ->withSession($this->managerSession($manager))
+            ->from(route('admin.line-settings'))
+            ->post(route('admin.lottery.fetch-force'));
+
+        $response->assertRedirect(route('admin.line-settings'));
+        $response->assertSessionHas(
+            'status_message',
+            'ดึงผลหวยเรียบร้อยแล้ว | LINE: ไม่ได้ส่งแจ้งเตือน — งวด 2026-11-16 เคยบันทึกผลครบและแจ้งเตือนไปแล้ว (ระบบป้องกันส่งซ้ำ)'
+        );
+    }
+
     public function test_manager_can_apply_group_id_from_a_captured_webhook_event(): void
     {
         $envPath = storage_path('framework/testing/line-settings-group.env');
