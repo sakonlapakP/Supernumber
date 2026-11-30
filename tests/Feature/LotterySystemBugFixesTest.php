@@ -505,6 +505,80 @@ class LotterySystemBugFixesTest extends TestCase
             ->assertSee('lottery-checker-form', false);
     }
 
+    public function test_line_group_popup_and_status_reflect_test_mode_state(): void
+    {
+        config()->set('services.line.channel_access_token', 'test-token');
+        config()->set('services.line.group_id', 'C-real-group');
+        config()->set('services.line.admin_user_id', 'U-admin-only');
+        config()->set('services.line.retry_sleep_ms', 0);
+
+        Http::fake([
+            'https://api.line.me/v2/bot/message/push' => Http::response([], 200),
+        ]);
+
+        $article = Article::create([
+            'title' => 'บทความทดสอบโหมด LINE',
+            'slug' => 'line-mode-popup-test',
+            'excerpt' => 'รายละเอียดสั้นๆ',
+            'content' => '<p>เนื้อหา</p>',
+            'is_published' => true,
+        ]);
+
+        $manager = $this->createManager();
+
+        // 1. Test mode ON
+        config()->set('services.line.test_mode', true);
+
+        $this->withSession($this->managerSession($manager))
+            ->get(route('admin.articles'))
+            ->assertOk()
+            ->assertSee('ขณะนี้เปิดโหมดทดสอบอยู่')
+            ->assertSee('เห็นคนเดียว ไม่ใช่ Broadcast');
+
+        $this->withSession($this->managerSession($manager))
+            ->post(route('admin.articles.share-line', $article))
+            ->assertRedirect()
+            ->assertSessionHas(
+                'status_message',
+                'ส่งทดสอบผ่าน LINE OA เข้าแชทส่วนตัวเรียบร้อยแล้ว ✅ (เห็นคนเดียว ไม่ใช่ Broadcast และยังไม่ส่งเข้ากลุ่ม)'
+            );
+
+        // 2. Test mode OFF
+        config()->set('services.line.test_mode', false);
+
+        $this->withSession($this->managerSession($manager))
+            ->get(route('admin.articles'))
+            ->assertOk()
+            ->assertSee('ยืนยันส่งบทความนี้เข้ากลุ่ม LINE?')
+            ->assertDontSee('ขณะนี้เปิดโหมดทดสอบอยู่');
+
+        $this->withSession($this->managerSession($manager))
+            ->post(route('admin.articles.share-line', $article))
+            ->assertRedirect()
+            ->assertSessionHas('status_message', 'ส่งบทความเข้ากลุ่ม LINE เรียบร้อยแล้ว ✅');
+    }
+
+    public function test_admin_articles_broadcast_button_is_disabled(): void
+    {
+        $article = Article::create([
+            'title' => 'บทความทดสอบปิดปุ่ม Broadcast',
+            'slug' => 'disabled-broadcast-button-test',
+            'excerpt' => 'รายละเอียดสั้นๆ',
+            'content' => '<p>เนื้อหา</p>',
+            'is_published' => true,
+            'is_line_broadcasted' => false,
+        ]);
+
+        $manager = $this->createManager();
+
+        $this->withSession($this->managerSession($manager))
+            ->get(route('admin.articles'))
+            ->assertOk()
+            ->assertSee('📢 Broadcast (ผู้ติดตามทั้งหมด)')
+            ->assertSee('disabled aria-disabled="true"', false)
+            ->assertDontSee(route('admin.articles.broadcast-line', $article), false);
+    }
+
     protected function tearDown(): void
     {
         Carbon::setTestNow();

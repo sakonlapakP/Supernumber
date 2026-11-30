@@ -1352,7 +1352,14 @@
                             <button type="submit" style="width:100%; border:none; background:#fff; color:#1e293b; font-size:14px; font-weight:600; text-align:left; padding:8px 10px; border-radius:8px; cursor:pointer;">Facebook Page</button>
                           </form>
                         @endif
-                        <form action="{{ route('admin.articles.share-line', $article) }}" method="POST" style="margin:0;" onsubmit="return confirm('ส่งบทความนี้เข้า LINE Group?')">
+                        @php
+                          $lineShareTestMode = (bool) config('services.line.test_mode', false)
+                              && trim((string) config('services.line.admin_user_id', '')) !== '';
+                          $lineGroupConfirmMessage = $lineShareTestMode
+                              ? "⚠️ ขณะนี้เปิดโหมดทดสอบอยู่\nข้อความจะส่งผ่าน LINE OA เข้าแชทส่วนตัวของคุณคนเดียว (เห็นคนเดียว ไม่ใช่ Broadcast และยังไม่ส่งเข้ากลุ่ม)\n\nยืนยันส่งทดสอบบทความนี้?"
+                              : 'ยืนยันส่งบทความนี้เข้ากลุ่ม LINE?';
+                        @endphp
+                        <form action="{{ route('admin.articles.share-line', $article) }}" method="POST" style="margin:0;" data-confirm-message="{{ $lineGroupConfirmMessage }}" onsubmit="return confirm(this.dataset.confirmMessage)">
                           @csrf
                           <input type="hidden" name="manual_image_url" value="{{ $article->cover_image_square_path ? \Illuminate\Support\Facades\Storage::disk('public')->url($article->cover_image_square_path) : ($article->cover_image_path ? \Illuminate\Support\Facades\Storage::disk('public')->url($article->cover_image_path) : '') }}">
                           <button type="submit" style="width:100%; border:none; background:#fff; color:#1e293b; font-size:14px; font-weight:600; text-align:left; padding:8px 10px; border-radius:8px; cursor:pointer;">Line (group)</button>
@@ -1360,12 +1367,7 @@
                         @if($article->is_line_broadcasted)
                           <button type="button" disabled style="width:100%; border:none; background:#f1f5f9; color:#94a3b8; text-align:left; padding:8px 10px; border-radius:8px; cursor:not-allowed;" title="บทความนี้ถูก Broadcast ไปแล้ว">📢 Broadcast แล้ว</button>
                         @else
-                          <form action="{{ route('admin.articles.broadcast-line', $article) }}" method="POST" style="margin:0;" data-confirm-channel="LINE Official (Broadcast ผู้ติดตามทั้งหมด)" data-confirm-title="{{ $article->title }}" data-confirm-warning="ข้อความจะถูกส่งหาผู้ติดตาม LINE Official ทุกคนทันที และไม่สามารถดึงข้อความกลับได้" onsubmit="return handleShareConfirmSubmit(event, this)">
-                            @csrf
-                            <input type="hidden" name="manual_image_url" value="{{ $article->cover_image_square_path ? \Illuminate\Support\Facades\Storage::disk('public')->url($article->cover_image_square_path) : ($article->cover_image_path ? \Illuminate\Support\Facades\Storage::disk('public')->url($article->cover_image_path) : '') }}">
-                            <input type="hidden" name="confirmation" value="">
-                            <button type="submit" style="width:100%; border:none; background:#065f46; color:#fff; text-align:left; padding:8px 10px; border-radius:8px; cursor:pointer; font-weight:600;">📢 Broadcast (ผู้ติดตามทั้งหมด)</button>
-                          </form>
+                          <button type="button" disabled aria-disabled="true" style="width:100%; border:none; background:#f1f5f9; color:#94a3b8; text-align:left; padding:8px 10px; border-radius:8px; cursor:not-allowed; font-weight:600;" title="ปิดใช้งานชั่วคราว">📢 Broadcast (ผู้ติดตามทั้งหมด)</button>
                         @endif
                       </div>
                     </details>

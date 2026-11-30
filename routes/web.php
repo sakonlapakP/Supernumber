@@ -4361,7 +4361,20 @@ Route::prefix('admin')->name('admin.')->group(function () use (
             return back()->withErrors(['share_line' => 'LINE ยังไม่ได้ตั้งค่า หรือไม่สามารถส่งข้อความได้']);
         }
 
-        return back()->with('status_message', 'ส่งข้อมูลเข้า LINE เรียบร้อยแล้ว ✅');
+        if ($log->status === \App\Models\LineNotificationLog::STATUS_FAILED) {
+            return back()->withErrors([
+                'share_line' => 'ส่งข้อความเข้า LINE ไม่สำเร็จ ❌ : ' . ($log->error_message ?: 'กรุณาตรวจสอบ Logs'),
+            ]);
+        }
+
+        $isTestMode = (bool) config('services.line.test_mode', false)
+            && trim((string) config('services.line.admin_user_id', '')) !== '';
+
+        $statusMessage = $isTestMode
+            ? 'ส่งทดสอบผ่าน LINE OA เข้าแชทส่วนตัวเรียบร้อยแล้ว ✅ (เห็นคนเดียว ไม่ใช่ Broadcast และยังไม่ส่งเข้ากลุ่ม)'
+            : 'ส่งบทความเข้ากลุ่ม LINE เรียบร้อยแล้ว ✅';
+
+        return back()->with('status_message', $statusMessage);
     })->name('articles.share-line');
 
     Route::post('/articles/{article}/broadcast-line', function (Request $request, \App\Models\Article $article) use ($ensureAdmin) {
