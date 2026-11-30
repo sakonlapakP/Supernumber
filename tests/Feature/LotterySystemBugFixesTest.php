@@ -436,7 +436,7 @@ class LotterySystemBugFixesTest extends TestCase
         $this->get(route('articles.show', $article->slug))
             ->assertOk()
             ->assertSee('คำแนะนำเพิ่มเติมจากแอดมิน')
-            ->assertSee('article-lottery', false)
+            ->assertDontSee('class="article-lottery"', false)
             ->assertSee('lottery-checker-form', false)
             ->assertSee('อัปเดตล่าสุด 01/05/2026 16:15 น. งวด 1 พฤษภาคม 2569')
             ->assertSee('999999 000001')
@@ -501,7 +501,7 @@ class LotterySystemBugFixesTest extends TestCase
 
         $this->get(route('articles.show', $article->slug))
             ->assertOk()
-            ->assertSee('article-lottery', false)
+            ->assertDontSee('class="article-lottery"', false)
             ->assertSee('lottery-checker-form', false);
     }
 

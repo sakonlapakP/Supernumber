@@ -1568,6 +1568,13 @@
   margin: 0 0 20px;
 }
 
+.article-detail__content .lottery-checker__footnote {
+  margin: 18px 0 0;
+  font-size: 13px;
+  line-height: 1.65;
+  color: #786a5e;
+}
+
 .lottery-checker__form {
   display: flex;
   flex-direction: column;
