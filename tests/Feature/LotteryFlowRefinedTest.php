@@ -79,15 +79,17 @@ class LotteryFlowRefinedTest extends TestCase
      * Case: Just Completed (หวยออกครบ 100%)
      * - Article: Published
      * - Images: Generated
-     * - LINE Admin: Sent once
+     * - LINE Group: Sent once via sendCompleted()
+     * - LINE Official / Admin 1-on-1: Not sent
      */
-    public function test_completed_lottery_results_publish_article_generate_images_and_notify_admin(): void
+    public function test_completed_lottery_results_publish_article_generate_images_and_notify_group_only(): void
     {
         Carbon::setTestNow(Carbon::create(2026, 5, 1, 16, 0, 0, 'Asia/Bangkok'));
 
         // Mock LINE Notifier specifically for this test
         $this->mock(LineLotteryNotifier::class, function (MockInterface $mock) {
-            $mock->shouldReceive('notifyAdminArticleReady')
+            $mock->shouldNotReceive('notifyAdminArticleReady');
+            $mock->shouldReceive('sendCompleted')
                 ->once()
                 ->andReturn(null);
         });

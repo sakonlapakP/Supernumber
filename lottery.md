@@ -147,10 +147,9 @@ $landscapeSvg = $service->generateLandscapeSvg($lotteryResult);
 
 ข้อความ LINE ที่ส่งไม่สำเร็จจะถูก retry อัตโนมัติโดย `line:retry-failed` (ทุก 5 นาที สูงสุด 3 attempts ภายใน 24 ชม.)
 
-หากผลหวยครบแล้ว จะ trigger:
+หากผลหวยครบแล้ว จะ trigger เฉพาะการแจ้งผลเข้ากลุ่ม LINE (ไม่ส่งข้อความเตือนเข้าแชท LINE Official ส่วนตัว `LINE_ADMIN_USER_ID`):
 
 ```php
-app(LineLotteryNotifier::class)->notifyAdminArticleReady($article, $targetDate);
 app(LineLotteryNotifier::class)->sendCompleted($result);
 ```
 
@@ -159,7 +158,6 @@ app(LineLotteryNotifier::class)->sendCompleted($result);
 | Service | Method | ส่งไปที่ | destinationKey |
 |---------|--------|----------|----------------|
 | `LineLotteryNotifier` | `sendCompleted()` | LINE Lottery Group | `lottery` |
-| `LineLotteryNotifier` | `notifyAdminArticleReady()` | LINE Admin Group | `admin` |
 | `LineLotteryNotifier` | `sendUnavailableAfterRetryWindow()` | LINE Lottery Group | `lottery` |
 
 - `destinationKey` resolve จาก `config('services.line.groups.{key}')` → fallback เป็น `LINE_GROUP_ID` ถ้าไม่มี

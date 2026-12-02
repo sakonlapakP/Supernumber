@@ -28,6 +28,7 @@ class CronScheduleRunEndpointTest extends TestCase
 
         config()->set('services.line.channel_access_token', 'line-token');
         config()->set('services.line.group_id', 'group-default');
+        config()->set('services.line.groups.admin', 'U-admin-line-official');
         config()->set('services.line.retry_times', 1);
         config()->set('services.line.retry_sleep_ms', 0);
 
@@ -96,7 +97,11 @@ class CronScheduleRunEndpointTest extends TestCase
         ]);
         $this->assertDatabaseHas('line_notification_logs', [
             'event_type' => 'lottery_completed',
+            'destination_id' => 'group-default',
             'status' => LineNotificationLog::STATUS_SENT,
+        ]);
+        $this->assertDatabaseMissing('line_notification_logs', [
+            'event_type' => 'admin_article_ready',
         ]);
     }
 
@@ -124,6 +129,7 @@ class CronScheduleRunEndpointTest extends TestCase
 
         $this->assertSame(1, LotteryResult::query()->where('draw_date', '2026-12-01')->where('is_complete', true)->count());
         $this->assertSame(1, Article::query()->where('slug', 'thai-goverment-lottery-202612first')->where('is_published', true)->count());
-        $this->assertSame(1, LineNotificationLog::query()->where('event_type', 'lottery_completed')->where('status', LineNotificationLog::STATUS_SENT)->count());
+        $this->assertSame(1, LineNotificationLog::query()->where('event_type', 'lottery_completed')->where('destination_id', 'group-default')->where('status', LineNotificationLog::STATUS_SENT)->count());
+        $this->assertSame(0, LineNotificationLog::query()->where('event_type', 'admin_article_ready')->count());
     }
 }

@@ -147,14 +147,10 @@ class FetchLatestLotteryCommand extends Command
             $result->save();
             $this->info("Database updated for {$targetDate->toDateString()}");
 
-            $article = $this->syncLotteryArticleCover($result, $now, $wasAlreadyComplete);
+            $this->syncLotteryArticleCover($result, $now, $wasAlreadyComplete);
 
             if ($result->is_complete && !$wasAlreadyComplete) {
                 try {
-                    if ($article) {
-                        app(LineLotteryNotifier::class)->notifyAdminArticleReady($article, $targetDate);
-                    }
-
                     $lineLog = app(LineLotteryNotifier::class)->sendCompleted($result);
 
                     if ($lineLog === null) {
