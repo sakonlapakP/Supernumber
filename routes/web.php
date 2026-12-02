@@ -5759,8 +5759,7 @@ Route::post('/direct-create-article', function (Request $request) use ($ensureAd
 // Runs the Laravel scheduler over HTTP so shared hosting (no crontab access) can
 // trigger everything registered in routes/console.php — lottery:fetch-latest,
 // articles:publish-scheduled, line:retry-failed, commissions — from a web cron
-// that hits this URL every minute. Without this, only /cron/publish ran and the
-// lottery fetch never fired automatically in production.
+// that hits this URL every minute.
 Route::get('/cron/schedule-run/{secret}', function ($secret) {
     $expectedSecret = config('app.cron_secret', env('CRON_SECRET', ''));
     if ($expectedSecret === '' || $secret !== $expectedSecret) {
@@ -5771,30 +5770,37 @@ Route::get('/cron/schedule-run/{secret}', function ($secret) {
     // 30s web limit kill the scheduler mid-command.
     @set_time_limit(120);
 
-    \Illuminate\Support\Facades\Artisan::call('schedule:run');
+    $scheduleOutput = new \Symfony\Component\Console\Output\BufferedOutput();
+    \Illuminate\Support\Facades\Artisan::call('schedule:run', [], $scheduleOutput);
 
     return response()->json([
         'status' => 'success',
-        'output' => \Illuminate\Support\Facades\Artisan::output(),
+        'output' => $scheduleOutput->fetch(),
         'storage_link_ok' => is_link(public_path('storage')),
         'server_time' => now()->timezone('Asia/Bangkok')->format('Y-m-d H:i:s'),
     ]);
 })->name('cron.schedule-run');
 
+// Legacy cron endpoint kept compatible with existing hosting cronjobs: runs the
+// full Laravel scheduler (including articles:publish-scheduled, lottery:fetch-latest,
+// and line:retry-failed) so existing /cron/publish jobs work without re-approval.
 Route::get('/cron/publish/{secret}', function ($secret) {
     $expectedSecret = config('app.cron_secret', env('CRON_SECRET', ''));
     if ($expectedSecret === '' || $secret !== $expectedSecret) {
         return response()->json(['error' => 'Invalid secret'], 403);
     }
 
-    \Illuminate\Support\Facades\Artisan::call('articles:publish-scheduled');
-    
+    @set_time_limit(120);
+
+    $scheduleOutput = new \Symfony\Component\Console\Output\BufferedOutput();
+    \Illuminate\Support\Facades\Artisan::call('schedule:run', [], $scheduleOutput);
+
     $lineToken = trim((string) config('services.line.channel_access_token', ''));
     $lineGroupId = trim((string) config('services.line.group_id', ''));
-    
+
     return response()->json([
         'status' => 'success',
-        'output' => \Illuminate\Support\Facades\Artisan::output(),
+        'output' => $scheduleOutput->fetch(),
         'line_configured' => $lineToken !== '' && $lineGroupId !== '',
         'line_token_set' => $lineToken !== '',
         'line_group_id_set' => $lineGroupId !== '',

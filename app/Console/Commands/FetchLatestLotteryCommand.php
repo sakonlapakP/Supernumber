@@ -89,6 +89,11 @@ class FetchLatestLotteryCommand extends Command
                         $this->handleRetryDayEnd($result, $targetDate, $now);
                     }
 
+                    Log::info('FetchLatestLotteryCommand skipped: GLO API returned different draw date.', [
+                        'target_date' => $targetDate->toDateString(),
+                        'source_date_text' => $sourceDateText,
+                        'checked_at' => $now->format('Y-m-d H:i:s T'),
+                    ]);
                     $this->line('Skipped: API returned different date: ' . ($sourceDateText ?? 'null'));
                     return self::SUCCESS;
                 }

@@ -143,7 +143,7 @@ $landscapeSvg = $service->generateLandscapeSvg($lotteryResult);
 - งวดกลางเดือน (วันที่ 16–27): `thai-goverment-lottery-{YYYYMM}second`
 - งวดส่งท้ายปี (วันที่ 28–31 ธ.ค. เช่น 30 ธ.ค.): `thai-goverment-lottery-{YYYYMM}third`
 
-⚠️ **Production ต้องมี web cron ยิง `GET /cron/schedule-run/{CRON_SECRET}` ทุกนาที** — endpoint นี้รัน `schedule:run` ซึ่งครอบทั้ง lottery fetch, publish articles และ `line:retry-failed` (endpoint `/cron/publish` เดิมรันเฉพาะ publish เท่านั้น ไม่รัน lottery)
+⚠️ **Production ต้องมี web cron ยิง `GET /cron/schedule-run/{CRON_SECRET}` หรือ `GET /cron/publish/{CRON_SECRET}` ทุกนาที** — ทั้งสอง endpoint รัน `schedule:run` แบบ in-process (`Schedule::call` + `Artisan::call` ไม่พึ่ง `proc_open`) ซึ่งครอบทั้ง `lottery:fetch-latest`, `articles:publish-scheduled`, `line:retry-failed` และ `commissions:process-monthly`
 
 ข้อความ LINE ที่ส่งไม่สำเร็จจะถูก retry อัตโนมัติโดย `line:retry-failed` (ทุก 5 นาที สูงสุด 3 attempts ภายใน 24 ชม.)
 
