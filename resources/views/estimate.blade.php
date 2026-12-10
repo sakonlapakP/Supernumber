@@ -36,10 +36,10 @@
     $turnstileSiteKey = trim((string) config('services.turnstile.site_key', ''));
   @endphp
 
-  <section class="estimate-hero" aria-labelledby="estimate-title">
-    <div class="estimate-hero__overlay"></div>
-    <div class="container estimate-hero__content">
-      <div class="estimate-hero__text">
+  <section class="sn-hero" aria-labelledby="estimate-title">
+    @include('partials.global-hero-media', ['heroAlt' => 'เลือกเบอร์มงคลให้เหมาะกับคุณ Supernumber'])
+    <div class="container sn-hero__content">
+      <div class="sn-hero__text">
         <h1 id="estimate-title">เลือกเบอร์ให้เหมาะกับคุณ</h1>
         <p class="hero-kicker">ระบบวิเคราะห์และแนะนำเบอร์มงคลอัจฉริยะ</p>
         <p>กรอกข้อมูลพื้นฐานเพื่อรับคำแนะนำเบอร์ที่เหมาะกับงาน การเงิน และเป้าหมายชีวิตของคุณโดยเฉพาะ</p>
@@ -47,7 +47,7 @@
     </div>
   </section>
 
-  <section class="estimate-page">
+  <section class="estimate-page sn-hero-overlap">
     <div class="container estimate-shell">
       @if (session('estimate_status_message'))
         <div class="estimate-alert estimate-alert--success">{{ session('estimate_status_message') }}</div>
@@ -176,13 +176,6 @@
   </section>
 
   <style>
-    @media (min-width: 992px) {
-        .estimate-hero__text h1 {
-            white-space: nowrap !important;
-            max-width: none !important;
-        }
-    }
-
     /* New Premium Styles */
     .estimate-card {
         max-width: 800px;

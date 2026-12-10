@@ -252,13 +252,6 @@
         justify-content: center !important;
         gap: 12px !important;
       }
-
-      body.numbers-scale-soft .numbers-hero__text {
-        max-width: 900px !important;
-      }
-      body.numbers-scale-soft .numbers-hero__text h1 {
-        white-space: nowrap !important;
-      }
     }
 
     @media (max-width: 1024px) {
@@ -887,10 +880,10 @@
   @php
     $selectedView = request('view') === 'list' ? 'list' : 'grid';
   @endphp
-  <section class="numbers-hero" aria-labelledby="numbers-hero-title">
-    <div class="numbers-hero-overlay"></div>
-    <div class="container numbers-hero__content">
-      <div class="numbers-hero__text">
+  <section class="sn-hero" aria-labelledby="numbers-hero-title">
+    @include('partials.global-hero-media', ['heroAlt' => 'คลังเบอร์มงคลคุณภาพ Supernumber'])
+    <div class="container sn-hero__content">
+      <div class="sn-hero__text">
         <h1 id="numbers-hero-title">คลังเบอร์มงคลคุณภาพ เลือกเบอร์ที่ใช่สำหรับคุณ</h1>
         <p class="hero-kicker">ค้นหาเบอร์มงคล</p>
         <p>เลือกเบอร์ที่ตรงใจจากคลังเบอร์คุณภาพ พร้อมตัวกรองที่ช่วยค้นหาได้ไวขึ้น</p>
@@ -898,7 +891,7 @@
     </div>
   </section>
 
-  <section class="numbers-catalog-page" aria-labelledby="numbers-catalog-title">
+  <section class="numbers-catalog-page sn-hero-overlap" aria-labelledby="numbers-catalog-title">
     <div class="container numbers-catalog-shell">
       <div class="numbers-catalog-toolbar">
         <form class="numbers-filter-form" action="{{ route('numbers.index') }}" method="get">

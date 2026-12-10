@@ -14,12 +14,12 @@
     $turnstileSiteKey = trim((string) config('services.turnstile.site_key', ''));
   @endphp
 
-  <section class="contact-hero" aria-labelledby="contact-title">
-    <div class="contact-hero__overlay"></div>
-    <div class="container contact-hero__content">
-      <div class="contact-hero__text">
-        <p class="hero-kicker">ติดต่อ Supernumber</p>
+  <section class="sn-hero" aria-labelledby="contact-title">
+    @include('partials.global-hero-media', ['heroAlt' => 'ติดต่อ Supernumber'])
+    <div class="container sn-hero__content">
+      <div class="sn-hero__text">
         <h1 id="contact-title">พูดคุยกับทีมงานได้หลายช่องทาง</h1>
+        <p class="hero-kicker">ติดต่อ Supernumber</p>
         <p>สอบถามเรื่องเบอร์มงคล แพ็กเกจ การสั่งซื้อ หรือขอคำแนะนำจากทีมงานได้โดยตรง เราพร้อมช่วยให้คุณเลือกเบอร์ได้ง่ายและมั่นใจขึ้น</p>
         <div class="contact-hero__actions">
           <a href="https://line.me/ti/p/~supernumber" target="_blank" rel="noopener noreferrer">แชตทาง LINE</a>
@@ -29,7 +29,7 @@
     </div>
   </section>
 
-  <section class="contact-page">
+  <section class="contact-page sn-hero-overlap">
     <div class="container contact-shell">
       @if (session('contact_status_message'))
         <div class="contact-alert contact-alert--success">{{ session('contact_status_message') }}</div>

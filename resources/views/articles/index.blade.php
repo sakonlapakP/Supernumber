@@ -12,15 +12,20 @@
 @endpush
 
 @section('content')
-  <section class="article-hero">
-    <div class="container">
-      <p class="article-hero__kicker">Knowledge Hub</p>
-      <h1 class="article-hero__title">บทความจาก Supernumber</h1>
-      <p class="article-hero__subtitle">รวมบทความความรู้เรื่องเบอร์มงคล เทคนิคเลือกเบอร์ และเคล็ดลับเสริมพลังชีวิต</p>
+  <section class="sn-hero" aria-labelledby="articles-hero-title">
+    @include('partials.global-hero-media', ['heroAlt' => 'บทความเบอร์มงคล Supernumber'])
+    <div class="container sn-hero__content">
+      <div class="sn-hero__text">
+        <h1 id="articles-hero-title">บทความจาก Supernumber</h1>
+        <p class="hero-kicker">Knowledge Hub</p>
+        <p>รวมบทความความรู้เรื่องเบอร์มงคล เทคนิคเลือกเบอร์ และเคล็ดลับเสริมพลังชีวิต</p>
+      </div>
     </div>
   </section>
 
-  <section class="article-listing container">
+  <section class="article-listing sn-hero-overlap">
+    <div class="container">
+      <div class="sn-hero-panel">
     @if ($pinnedArticles->count())
       <div class="article-pinned-section">
         <div class="article-pinned-label">
@@ -111,5 +116,7 @@
     @else
       <div class="article-empty">ยังไม่มีบทความเผยแพร่ในตอนนี้</div>
     @endif
+      </div>
+    </div>
   </section>
 @endsection

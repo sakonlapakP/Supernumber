@@ -70,21 +70,10 @@
         align-items: stretch !important;
         gap: 16px !important;
       }
-
-      body.home-scale-soft .hero-left {
-        max-width: 900px !important;
-      }
-      body.home-scale-soft .hero-title {
-        white-space: nowrap !important;
-      }
-      body.home-scale-soft .hero-form {
-        max-width: 60% !important;
-      }
     }
 
     /* Redesigned Home Search Section - In-lined for Instant Load */
     .home-search {
-      margin-top: -40px; 
       position: relative;
       z-index: 10;
       padding-bottom: 10px;
@@ -299,7 +288,6 @@
 
     @media (max-width: 768px) {
       .home-search {
-        margin-top: -20px;
         padding-bottom: 30px;
       }
       .home-filter {
@@ -1516,38 +1504,11 @@
   @endif
 
   <!-- Hero Section -->
-  <section class="hero" aria-labelledby="hero-title">
-    <div class="hero-media" aria-hidden="true">
-      <picture>
-        <source
-          type="image/webp"
-          media="(max-width: 768px)"
-          srcset="{{ $homeBannerMobWebp }}"
-        />
-        <source
-          type="image/webp"
-          srcset="{{ $homeBannerWebp }}"
-        />
-        <source
-          type="image/jpeg"
-          media="(max-width: 768px)"
-          srcset="{{ $homeBannerMobJpg }}"
-        />
-        <img
-          class="hero-media__image"
-          src="{{ $homeBannerUrl }}"
-          alt="เบอร์มงคล Supernumber - เปลี่ยนเบอร์เปลี่ยนชีวิต"
-          width="1920"
-          height="450"
-          fetchpriority="high"
-          decoding="async"
-        />
-      </picture>
-    </div>
-    <div class="hero-overlay"></div>
-    <div class="container hero-content">
-      <div class="hero-left">
-        <h1 class="hero-title" id="hero-title">
+  <section class="sn-hero" aria-labelledby="hero-title">
+    @include('partials.global-hero-media', ['heroAlt' => 'เบอร์มงคล Supernumber - เปลี่ยนเบอร์เปลี่ยนชีวิต'])
+    <div class="container sn-hero__content">
+      <div class="sn-hero__text">
+        <h1 class="sn-hero__title" id="hero-title">
           Supernumber ศูนย์รวมเบอร์มงคลอันดับ 1
         </h1>
         <p class="hero-kicker">แค่เปลี่ยนเบอร์ชีวิตคุณก็เปลี่ยน</p>
@@ -1584,7 +1545,7 @@
   </section>
 
   <!-- Search Section -->
-  <section class="home-search" aria-labelledby="home-search-title">
+  <section class="home-search sn-hero-overlap" aria-labelledby="home-search-title">
     <div class="container container--narrow">
       <div class="home-filter">
         <div class="home-filter__header">
@@ -1963,7 +1924,7 @@
         <div class="home-video__player-container">
           <div class="home-video__player-wrapper" id="youtube-player-wrapper">
             <iframe class="home-video__iframe" 
-                src="https://www.youtube.com/embed/kiJy2x8AdUA?rel=0&modestbranding=1" 
+                src="https://www.youtube.com/embed/YPh8qEOwSLA?rel=0&modestbranding=1" 
                 title="YouTube video player" 
                 allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" 
                 allowfullscreen>
@@ -1981,11 +1942,11 @@
       "name": "ก๊อตจิ เทยเที่ยวไทย บุกออฟฟิศมาเล่าถึงความเชื่อในเรื่องตัวเลขและประสบการณ์จริงกับพี่จิมมี่ - Supernumber EP.13",
       "description": "รับชมเรื่องราวและประสบการณ์จริงการเปลี่ยนเบอร์มงคลของ คุณก๊อตจิ เทยเที่ยวไทย กับ พี่จิมมี่ Supernumber ที่ช่วยเสริมพลังอำนาจ บารมี การงาน และชีวิตให้ดีขึ้นอย่างเหลือเชื่อ",
       "thumbnailUrl": [
-        "https://img.youtube.com/vi/kiJy2x8AdUA/maxresdefault.jpg",
-        "https://img.youtube.com/vi/kiJy2x8AdUA/hqdefault.jpg"
+        "https://img.youtube.com/vi/YPh8qEOwSLA/maxresdefault.jpg",
+        "https://img.youtube.com/vi/YPh8qEOwSLA/hqdefault.jpg"
       ],
       "uploadDate": "2026-05-25T09:50:00+07:00",
-      "embedUrl": "https://www.youtube.com/embed/kiJy2x8AdUA",
+      "embedUrl": "https://www.youtube.com/embed/YPh8qEOwSLA",
       "interactionStatistic": {
         "@@type": "InteractionCounter",
         "interactionType": { "@@type": "https://schema.org/WatchAction" },

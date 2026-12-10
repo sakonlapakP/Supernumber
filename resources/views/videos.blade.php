@@ -10,48 +10,6 @@
 
 @push('styles')
 <style>
-  .videos-hero {
-    padding: 56px 0 38px;
-    background:
-      radial-gradient(circle at right top, rgba(216,163,74,.22), rgba(216,163,74,0) 45%),
-      linear-gradient(120deg, rgba(31,25,20,.9), rgba(52,38,28,.9));
-    color: #fff;
-  }
-  .videos-hero__kicker {
-    color: #ffd68f;
-    letter-spacing: .18em;
-    text-transform: uppercase;
-    font-size: 13px;
-  }
-  .videos-hero__title {
-    margin-top: 10px;
-    font-size: clamp(30px, 4vw, 42px);
-    line-height: 1.2;
-    font-weight: 700;
-  }
-  .videos-hero__sub {
-    margin-top: 12px;
-    max-width: 760px;
-    color: rgba(255,255,255,.86);
-    line-height: 1.7;
-    font-size: .95rem;
-  }
-  .videos-hero__badge {
-    display: inline-block;
-    margin-top: 14px;
-    background: rgba(255,214,143,.15);
-    border: 1px solid rgba(255,214,143,.35);
-    color: #ffd68f;
-    font-size: .78rem;
-    font-weight: 700;
-    letter-spacing: .1em;
-    padding: .28rem .85rem;
-    border-radius: 999px;
-  }
-
-  .videos-section {
-    padding: 2.5rem 0 4rem;
-  }
   .videos-grid {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
@@ -239,18 +197,22 @@ $videos = [
 ];
 @endphp
 
-<section class="videos-hero">
-  <div class="container">
-    <p class="videos-hero__kicker">Supernumber Original Series</p>
-    <h1 class="videos-hero__title">วิดีโอสุดยอดพลังตัวเลข</h1>
-    <p class="videos-hero__sub">เรื่องจริงจากคนที่เปลี่ยนเบอร์แล้วชีวิตเปลี่ยน</p>
-    <span class="videos-hero__badge">{{ count($videos) }} EP</span>
+<section class="sn-hero" aria-labelledby="videos-hero-title">
+  @include('partials.global-hero-media', ['heroAlt' => 'วิดีโอสุดยอดพลังตัวเลข Supernumber'])
+  <div class="container sn-hero__content">
+    <div class="sn-hero__text">
+      <h1 id="videos-hero-title">วิดีโอสุดยอดพลังตัวเลข</h1>
+      <p class="hero-kicker">Supernumber Original Series</p>
+      <p>เรื่องจริงจากคนที่เปลี่ยนเบอร์แล้วชีวิตเปลี่ยน</p>
+      <span class="videos-hero__badge">{{ count($videos) }} EP</span>
+    </div>
   </div>
 </section>
 
-<section class="videos-section">
+<section class="videos-section sn-hero-overlap">
   <div class="container">
-    <div class="videos-grid">
+    <div class="sn-hero-panel">
+      <div class="videos-grid">
       @foreach($videos as $video)
       <div class="video-card" role="button" tabindex="0"
            aria-label="ดูวิดีโอ {{ $video['ep'] }}: {{ $video['title'] }}"
@@ -275,6 +237,7 @@ $videos = [
         </div>
       </div>
       @endforeach
+      </div>
     </div>
   </div>
 </section>
