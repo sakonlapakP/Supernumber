@@ -8,17 +8,17 @@
  * Usage:
  *   php scripts/compose_article_image.php <source.png> <template.png> <output.png> [scale] [yShift] [inner] [outer]
  *
- *   scale  : fraction of template WIDTH the placed image should span (default 0.66)
+ *   scale  : fraction of template WIDTH the placed image should span (default 0.84)
  *   yShift : vertical offset in px from template center, + = down (default 0)
- *   inner  : radius (0-1) where the image is still fully opaque (default 0.55)
- *   outer  : radius (0-1) where the image becomes fully transparent (default 1.0)
+ *   inner  : rectangular edge ratio (0-1) where the image is still fully opaque (default 0.88)
+ *   outer  : rectangular edge ratio (0-1) where the image becomes fully transparent (default 1.0)
  */
 
 [$_, $srcPath, $tplPath, $outPath] = array_pad($argv, 4, null);
-$scale  = isset($argv[5]) ? (float) $argv[5] : 0.66;
-$yShift = isset($argv[6]) ? (int) $argv[6] : 0;
-$inner  = isset($argv[7]) ? (float) $argv[7] : 0.55;
-$outer  = isset($argv[8]) ? (float) $argv[8] : 1.0;
+$scale  = isset($argv[4]) ? (float) $argv[4] : 0.84;
+$yShift = isset($argv[5]) ? (int) $argv[5] : 0;
+$inner  = isset($argv[6]) ? (float) $argv[6] : 0.88;
+$outer  = isset($argv[7]) ? (float) $argv[7] : 1.0;
 
 if (!$srcPath || !$tplPath || !$outPath) {
     fwrite(STDERR, "Missing args. See header for usage.\n");
@@ -44,24 +44,50 @@ $th = imagesy($tpl);
 $sw = imagesx($src);
 $sh = imagesy($src);
 
-// Target placed size: span `scale` of template width, keep source aspect ratio.
-$dstW = (int) round($tw * $scale);
-$dstH = (int) round($dstW * $sh / $sw);
+// Target safe box inside template borders:
+// - Keeps ~8% left/right margin (~1 cm inside the gold border lines)
+// - Keeps 16% top margin so the [S] logo + SUPERNUMBER text stay 100% clear
+// - Keeps 14% bottom margin so the footer URL/Tel/Line text stays 100% clear
+$maxW = (int) round($tw * $scale);
+$topPadRatio = ($tw > $th) ? 0.20 : 0.16;
+$topPad = (int) round($th * $topPadRatio);
+$bottomPad = (int) round($th * 0.14);
+$maxH = max(1, $th - $topPad - $bottomPad);
 
-// Resize source into a truecolor canvas with alpha.
+$dstW = $maxW;
+$dstH = $maxH;
+
+// Cover-fit center crop from source into ($dstW x $dstH) without distortion.
+$srcRatio = $sw / $sh;
+$dstRatio = $dstW / $dstH;
+if ($srcRatio > $dstRatio) {
+    // Source is wider than target box: crop left/right
+    $cropH = $sh;
+    $cropW = (int) round($sh * $dstRatio);
+    $cropX = (int) round(($sw - $cropW) / 2);
+    $cropY = 0;
+} else {
+    // Source is taller than target box: crop top/bottom
+    $cropW = $sw;
+    $cropH = (int) round($sw / $dstRatio);
+    $cropX = 0;
+    $cropY = (int) round(($sh - $cropH) / 2);
+}
+
+// Resize cropped source into a truecolor canvas with alpha.
 $placed = imagecreatetruecolor($dstW, $dstH);
 imagealphablending($placed, false);
 imagesavealpha($placed, true);
-imagecopyresampled($placed, $src, 0, 0, 0, 0, $dstW, $dstH, $sw, $sh);
+imagecopyresampled($placed, $src, 0, 0, $cropX, $cropY, $dstW, $dstH, $cropW, $cropH);
 
-// Apply radial feather: multiply existing alpha by a center->edge falloff.
+// Apply rectangular edge feather: keep full rectangle shape and softly fade only the 4 outer edges.
 $cx = ($dstW - 1) / 2.0;
 $cy = ($dstH - 1) / 2.0;
 for ($y = 0; $y < $dstH; $y++) {
     $ny = ($y - $cy) / ($dstH / 2.0);
     for ($x = 0; $x < $dstW; $x++) {
         $nx = ($x - $cx) / ($dstW / 2.0);
-        $r = sqrt($nx * $nx + $ny * $ny);
+        $r = max(abs($nx), abs($ny));
 
         if ($r <= $inner) {
             $f = 1.0;
@@ -82,9 +108,9 @@ for ($y = 0; $y < $dstH; $y++) {
     }
 }
 
-// Composite centered onto the template.
+// Composite centered horizontally and anchored inside the vertical safe box.
 $dstX = (int) round(($tw - $dstW) / 2);
-$dstY = (int) round(($th - $dstH) / 2 + $yShift);
+$dstY = $topPad + $yShift;
 
 imagealphablending($tpl, true);
 imagesavealpha($tpl, true);

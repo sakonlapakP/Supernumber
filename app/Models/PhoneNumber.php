@@ -564,6 +564,54 @@ class PhoneNumber extends Model
         return array_values(array_unique([$pair, strrev($pair), $normalized]));
     }
 
+    /**
+     * Expose auspicious pairs grouped by topic (with icons and short meanings) for admin pickers.
+     *
+     * @return array<int, array{topic: string, icon: string, pairs: array<int, array{pair: string, meaning: string}>}>
+     */
+    public static function goodPairsByTopic(): array
+    {
+        $topicMap = self::topicPairMap();
+        $allPairs = [];
+        foreach ($topicMap as $config) {
+            foreach ($config['good'] ?? [] as $pair) {
+                $allPairs[$pair] = true;
+            }
+        }
+
+        $meaningsByPair = [];
+        try {
+            if (\Illuminate\Support\Facades\Schema::hasTable('pair_meanings')) {
+                $meaningsByPair = PairMeaning::query()
+                    ->whereIn('pair', array_keys($allPairs))
+                    ->pluck('short_meaning', 'pair')
+                    ->map(static fn ($text): string => mb_strimwidth(trim((string) $text), 0, 120, '...'))
+                    ->all();
+            }
+        } catch (\Throwable $e) {
+            $meaningsByPair = [];
+        }
+
+        $result = [];
+        foreach ($topicMap as $topic => $config) {
+            $pairs = [];
+            foreach ($config['good'] ?? [] as $pair) {
+                $pairs[] = [
+                    'pair' => (string) $pair,
+                    'meaning' => $meaningsByPair[$pair] ?? '',
+                ];
+            }
+
+            $result[] = [
+                'topic' => $topic,
+                'icon' => self::TOPIC_ICON_MAP[$topic] ?? '✨',
+                'pairs' => $pairs,
+            ];
+        }
+
+        return $result;
+    }
+
     protected static function topicPairMap(): array
     {
         return [

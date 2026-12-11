@@ -19,7 +19,7 @@
 
 ## 3. Technical Standards
 *   **Backend:** PHP / Laravel (app/, resources/views/admin/)
-*   **UI/Frontend:** Tailwind CSS ในไฟล์ Blade (.blade.php)
+*   **UI/Frontend:** Tailwind CSS ในไฟล์ Blade (.blade.php) — **ห้ามใส่ Emoji ใน UI หน้าเว็บไซต์** (ใช้ข้อความหรือไอคอน SVG แทนเสมอ)
 *   **Database:** ห้ามแก้ DB โดยตรง ต้องใช้ Laravel Migrations เท่านั้น
 *   **Error Handling:** ครอบ Try-Catch สำหรับการเชื่อมต่อ API ภายนอก (Line/Facebook)
 *   **Environment:** แจ้งทันทีหากต้องเพิ่มค่าใน `.env` และห้ามรันคำสั่งทำลายข้อมูลโดยไม่เตือน

@@ -191,9 +191,10 @@
     $contentForPattern = preg_replace('/\s*✅\s*/u', "\n✅ ", $contentForPattern) ?? $contentForPattern;
     $contentForPattern = trim($contentForPattern);
 
+    $hasStructuredHtml = \Illuminate\Support\Str::contains($contentRaw, ['<h2', '<h3', '<table', '<ul', '<ol']);
     $hasCheckPattern = preg_match('/^(?:✅\s*)?\d{2}\s*\d{2}\s+.+$/mu', $contentForPattern) === 1;
     $hasNumberPattern = preg_match('/(?:📲|เบอร์ที่.*แนะนำ)/u', $contentForPattern) === 1;
-    $usePatternBlocks = $hasCheckPattern || $hasNumberPattern;
+    $usePatternBlocks = ! $hasStructuredHtml && ($hasCheckPattern || $hasNumberPattern);
     $paragraphs = preg_split("/\n{2,}/u", $contentForPattern) ?: [];
 
     preg_match_all('/\b0\d{9}\b/u', $contentForPattern, $allMatches);
@@ -582,75 +583,101 @@
       </div>
 
       @php
-        // Strategic SEO: Fetch relevant numbers based on article keywords
-        $searchQuery = null;
-        $title = $article->title;
-        $slug = $article->slug;
-        $fullText = $title . ' ' . $slug;
+        $customNumberGroups = collect($article->resolveRecommendedNumberGroups(8))
+            ->filter(fn (array $group): bool => $group['numbers']->count() > 0)
+            ->values();
 
-        if (Str::contains($fullText, ['มังกร', '789'])) {
-            $searchQuery = '789';
-        } elseif (Str::contains($fullText, ['หงส์', '289'])) {
-            $searchQuery = '289';
-        } elseif (Str::contains($fullText, ['กวนอู', '639'])) {
-            $searchQuery = '639';
-        } elseif (Str::contains($fullText, ['เสน่ห์', 'เมตตา', '232', '323', '24', '42'])) {
-            $searchQuery = '42'; // Sample logic for charm
-        }
+        $relevantPrepaidNumbers = collect();
+        $relevantPostpaidNumbers = collect();
 
-        $relevantPrepaidNumbers = \App\Models\PhoneNumber::query()
-            ->with('package')
-            ->available()
-            ->where('service_type', \App\Models\PhoneNumber::SERVICE_TYPE_PREPAID)
-            ->when($searchQuery, function($q) use ($searchQuery) {
-                return $q->where('phone_number', 'like', '%' . $searchQuery . '%');
-            })
-            ->inRandomOrder()
-            ->limit(8)
-            ->get();
-            
-        // Fallback to random high quality prepaid if not enough relevant numbers
-        if ($relevantPrepaidNumbers->count() < 8) {
-            $extraPrepaid = \App\Models\PhoneNumber::query()
+        if ($customNumberGroups->isEmpty()) {
+            // Fallback for older articles without configured recommended_number_groups
+            $searchQuery = null;
+            $title = $article->title;
+            $slug = $article->slug;
+            $fullText = $title . ' ' . $slug;
+
+            if (Str::contains($fullText, ['มังกร', '789'])) {
+                $searchQuery = '789';
+            } elseif (Str::contains($fullText, ['หงส์', '289'])) {
+                $searchQuery = '289';
+            } elseif (Str::contains($fullText, ['กวนอู', '639'])) {
+                $searchQuery = '639';
+            } elseif (Str::contains($fullText, ['เสน่ห์', 'เมตตา', '232', '323', '24', '42'])) {
+                $searchQuery = '42';
+            }
+
+            $relevantPrepaidNumbers = \App\Models\PhoneNumber::query()
                 ->with('package')
                 ->available()
                 ->where('service_type', \App\Models\PhoneNumber::SERVICE_TYPE_PREPAID)
-                ->whereNotIn('id', $relevantPrepaidNumbers->pluck('id'))
+                ->when($searchQuery, function($q) use ($searchQuery) {
+                    return $q->where('phone_number', 'like', '%' . $searchQuery . '%');
+                })
                 ->inRandomOrder()
-                ->limit(8 - $relevantPrepaidNumbers->count())
+                ->limit(8)
                 ->get();
-            $relevantPrepaidNumbers = $relevantPrepaidNumbers->concat($extraPrepaid);
-        }
 
-        $relevantPostpaidNumbers = \App\Models\PhoneNumber::query()
-            ->with('package')
-            ->available()
-            ->where('service_type', \App\Models\PhoneNumber::SERVICE_TYPE_POSTPAID)
-            ->when($searchQuery, function($q) use ($searchQuery) {
-                return $q->where('phone_number', 'like', '%' . $searchQuery . '%');
-            })
-            ->inRandomOrder()
-            ->limit(8)
-            ->get();
-            
-        // Fallback to random high quality postpaid if not enough relevant numbers
-        if ($relevantPostpaidNumbers->count() < 8) {
-            $extraPostpaid = \App\Models\PhoneNumber::query()
+            if ($relevantPrepaidNumbers->count() < 8) {
+                $extraPrepaid = \App\Models\PhoneNumber::query()
+                    ->with('package')
+                    ->available()
+                    ->where('service_type', \App\Models\PhoneNumber::SERVICE_TYPE_PREPAID)
+                    ->whereNotIn('id', $relevantPrepaidNumbers->pluck('id'))
+                    ->inRandomOrder()
+                    ->limit(8 - $relevantPrepaidNumbers->count())
+                    ->get();
+                $relevantPrepaidNumbers = $relevantPrepaidNumbers->concat($extraPrepaid);
+            }
+
+            $relevantPostpaidNumbers = \App\Models\PhoneNumber::query()
                 ->with('package')
                 ->available()
                 ->where('service_type', \App\Models\PhoneNumber::SERVICE_TYPE_POSTPAID)
-                ->whereNotIn('id', $relevantPostpaidNumbers->pluck('id'))
+                ->when($searchQuery, function($q) use ($searchQuery) {
+                    return $q->where('phone_number', 'like', '%' . $searchQuery . '%');
+                })
                 ->inRandomOrder()
-                ->limit(8 - $relevantPostpaidNumbers->count())
+                ->limit(8)
                 ->get();
-            $relevantPostpaidNumbers = $relevantPostpaidNumbers->concat($extraPostpaid);
+
+            if ($relevantPostpaidNumbers->count() < 8) {
+                $extraPostpaid = \App\Models\PhoneNumber::query()
+                    ->with('package')
+                    ->available()
+                    ->where('service_type', \App\Models\PhoneNumber::SERVICE_TYPE_POSTPAID)
+                    ->whereNotIn('id', $relevantPostpaidNumbers->pluck('id'))
+                    ->inRandomOrder()
+                    ->limit(8 - $relevantPostpaidNumbers->count())
+                    ->get();
+                $relevantPostpaidNumbers = $relevantPostpaidNumbers->concat($extraPostpaid);
+            }
         }
       @endphp
 
-      @if($relevantPrepaidNumbers->count() > 0 || $relevantPostpaidNumbers->count() > 0)
+      @if($customNumberGroups->isNotEmpty())
         <section class="article-related-numbers">
             <div class="article-related-numbers__header">
-                <h2>เบอร์มงคลแนะนำสำหรับคุณ</h2>
+                <h2>{{ $article->recommended_numbers_heading ?: 'เบอร์มงคลแนะนำสำหรับคุณ' }}</h2>
+            </div>
+
+            @foreach($customNumberGroups as $groupIndex => $group)
+              <div class="article-related-numbers__subheader" style="margin-top: {{ $groupIndex === 0 ? '32px' : '40px' }}; margin-bottom: 16px; text-align: center;">
+                  <h3 style="font-size: 22px; color: #1a1612; font-weight: 800; display: inline-flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: center;">
+                      <span>{{ $group['title'] }}</span>
+                  </h3>
+              </div>
+              <div class="home-card-grid article-related-numbers__grid" data-view="grid">
+                  @foreach($group['numbers'] as $num)
+                      @include('partials.number-card', ['number' => $num])
+                  @endforeach
+              </div>
+            @endforeach
+        </section>
+      @elseif($relevantPrepaidNumbers->count() > 0 || $relevantPostpaidNumbers->count() > 0)
+        <section class="article-related-numbers">
+            <div class="article-related-numbers__header">
+                <h2>{{ $article->recommended_numbers_heading ?: 'เบอร์มงคลแนะนำสำหรับคุณ' }}</h2>
                 <p>เลือกเบอร์ที่ใช่เพื่อเสริมพลังตามคำทำนายในบทความนี้</p>
             </div>
             

@@ -131,6 +131,81 @@
     display: none;
   }
 
+  .article-cover-thumb {
+    width: 96px;
+    height: 60px;
+    background: #f1f5f9;
+    border-radius: 8px;
+    overflow: hidden;
+    border: 1px solid #e2e8f0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+  }
+  .article-cover-thumb--interactive {
+    cursor: zoom-in;
+  }
+  .article-cover-thumb--interactive:hover,
+  .article-cover-thumb--interactive:focus-visible {
+    transform: translateY(-1px);
+    border-color: #d8a34a;
+    box-shadow: 0 6px 14px rgba(15, 23, 42, 0.14);
+    outline: none;
+  }
+  .article-cover-thumb img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+  .article-cover-thumb__empty {
+    font-size: 18px;
+    color: #94a3b8;
+    line-height: 1;
+  }
+  .article-cover-hover-preview {
+    position: fixed;
+    top: 0;
+    left: 0;
+    z-index: 9999;
+    width: min(400px, calc(100vw - 32px));
+    padding: 8px;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 14px;
+    box-shadow: 0 20px 45px rgba(15, 23, 42, 0.24), 0 6px 16px rgba(15, 23, 42, 0.12);
+    pointer-events: none;
+    opacity: 0;
+    visibility: hidden;
+    transform: scale(0.96);
+    transition: opacity 0.16s ease, transform 0.16s ease, visibility 0.16s ease;
+  }
+  .article-cover-hover-preview.is-visible {
+    opacity: 1;
+    visibility: visible;
+    transform: scale(1);
+  }
+  .article-cover-hover-preview img {
+    width: 100%;
+    height: auto;
+    max-height: 280px;
+    object-fit: contain;
+    border-radius: 10px;
+    display: block;
+    background: #1d150e;
+  }
+  .article-cover-hover-preview__caption {
+    margin-top: 6px;
+    font-size: 12px;
+    font-weight: 600;
+    color: #334155;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    padding: 0 2px;
+  }
+
   /* Desktop styles for top buttons */
   .admin-button--ai-top {
     background: linear-gradient(135deg, #6366f1 0%, #a855f7 100%) !important;
@@ -1262,14 +1337,23 @@
             @endphp
             <tr class="article-row" data-title="{{ strtolower($article->title) }}" data-slug="{{ strtolower($article->slug) }}" data-month="{{ $article->published_at ? $thaiMonthsFull[(int)$article->published_at->timezone('Asia/Bangkok')->format('n')] : '' }}" data-year="{{ $article->published_at ? $article->published_at->timezone('Asia/Bangkok')->format('Y') : '' }}">
               <td data-label="รูปหน้าปก">
-                <div style="width: 60px; height: 60px; background: #f1f5f9; border-radius: 8px; overflow: hidden; border: 1px solid #e2e8f0;">
-                  @php
-                    $thumbPath = $article->cover_image_path ?: ($article->cover_image_square_path ?: $article->cover_image_landscape_path);
-                  @endphp
-                  @if($thumbPath)
-                    <img src="{{ Storage::disk('public')->url($thumbPath) }}" style="width: 100%; height: 100%; object-fit: cover;">
+                @php
+                  $thumbPath = $article->cover_image_landscape_path ?: ($article->cover_image_path ?: $article->cover_image_square_path);
+                  $thumbUrl = $thumbPath ? Storage::disk('public')->url($thumbPath) : null;
+                @endphp
+                <div
+                  class="article-cover-thumb{{ $thumbUrl ? ' article-cover-thumb--interactive' : '' }}"
+                  @if($thumbUrl)
+                    data-preview-src="{{ $thumbUrl }}"
+                    data-preview-title="{{ $article->title }}"
+                    tabindex="0"
+                    aria-label="ดูตัวอย่างรูปปก: {{ $article->title }}"
+                  @endif
+                >
+                  @if($thumbUrl)
+                    <img src="{{ $thumbUrl }}" alt="{{ $article->title }}">
                   @else
-                    <div style="width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; color: #94a3b8;">🖼️</div>
+                    <span class="article-cover-thumb__empty">🖼️</span>
                   @endif
                 </div>
               </td>
@@ -2168,6 +2252,86 @@
         document.getElementById('plan-modal').style.display = 'none';
         document.body.style.overflow = 'auto';
     }
+  </script>
+  <div id="article-cover-hover-preview" class="article-cover-hover-preview" aria-hidden="true">
+    <img id="article-cover-hover-preview-img" src="" alt="">
+    <div id="article-cover-hover-preview-caption" class="article-cover-hover-preview__caption"></div>
+  </div>
+  <script>
+    (() => {
+        const preview = document.getElementById('article-cover-hover-preview');
+        const previewImg = document.getElementById('article-cover-hover-preview-img');
+        const previewCaption = document.getElementById('article-cover-hover-preview-caption');
+        if (!preview || !previewImg) return;
+
+        let activeTarget = null;
+
+        const positionPreview = (target) => {
+            if (!target) return;
+            const rect = target.getBoundingClientRect();
+            const margin = 16;
+            const gap = 14;
+            const previewW = preview.offsetWidth || 400;
+            const previewH = preview.offsetHeight || 280;
+
+            let left = rect.right + gap;
+            if (left + previewW > window.innerWidth - margin) {
+                left = Math.max(margin, rect.left - previewW - gap);
+            }
+
+            let top = rect.top + (rect.height - previewH) / 2;
+            const maxTop = Math.max(margin, window.innerHeight - previewH - margin);
+            top = Math.min(Math.max(margin, top), maxTop);
+
+            preview.style.left = `${Math.round(left)}px`;
+            preview.style.top = `${Math.round(top)}px`;
+        };
+
+        const showPreview = (target) => {
+            const src = target.getAttribute('data-preview-src');
+            if (!src) return;
+            activeTarget = target;
+            if (previewImg.getAttribute('src') !== src) {
+                previewImg.setAttribute('src', src);
+            }
+            const title = target.getAttribute('data-preview-title') || '';
+            previewImg.setAttribute('alt', title);
+            if (previewCaption) {
+                previewCaption.textContent = title;
+                previewCaption.style.display = title ? 'block' : 'none';
+            }
+            positionPreview(target);
+            preview.classList.add('is-visible');
+            preview.setAttribute('aria-hidden', 'false');
+        };
+
+        const hidePreview = () => {
+            activeTarget = null;
+            preview.classList.remove('is-visible');
+            preview.setAttribute('aria-hidden', 'true');
+        };
+
+        previewImg.addEventListener('load', () => {
+            if (activeTarget) {
+                positionPreview(activeTarget);
+            }
+        });
+
+        document.querySelectorAll('.article-cover-thumb[data-preview-src]').forEach((thumb) => {
+            thumb.addEventListener('mouseenter', () => showPreview(thumb));
+            thumb.addEventListener('mouseleave', hidePreview);
+            thumb.addEventListener('focus', () => showPreview(thumb));
+            thumb.addEventListener('blur', hidePreview);
+        });
+
+        window.addEventListener('scroll', hidePreview, true);
+        window.addEventListener('resize', () => {
+            if (activeTarget) positionPreview(activeTarget);
+        });
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') hidePreview();
+        });
+    })();
   </script>
   <script src="{{ asset('js/planning-calendar.js') }}?v={{ filemtime(public_path('js/planning-calendar.js')) }}"></script>
   <script>

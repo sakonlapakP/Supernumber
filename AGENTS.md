@@ -63,6 +63,25 @@
 
 ---
 
+## 🖼️ Article Creation Workflow (บังคับใช้ทุกครั้งที่สั่ง AI สร้างบทความ)
+
+เมื่อผู้ใช้สั่งสร้างบทความ (เช่น "สร้างบทความ...") **ห้ามปล่อยรูปปกเป็นกรอบ Template เปล่า** ต้องทำครบทุกขั้นตอนดังนี้:
+1. **สร้าง Prompt รูปแบบละเอียดสูง** ใน `image_guidelines` (`landscape_prompt` 16:9 และ `square_prompt` 1:1) ความยาว 60-100 คำภาษาอังกฤษ ระบุตัวแบบหลัก เลเยอร์ฉากหน้า/หลัง แสงเงา พื้นผิวละเอียด (`ultra-detailed, rich textures`):
+   - **บทความทั่วไป:** ลงท้ายด้วย `no text, no letters, no watermark`
+   - **บทความวันสำคัญ/เทศกาล** (เช่น วันปีใหม่, วันพ่อ, วันแม่, วันเด็ก, สงกรานต์ ฯลฯ): ให้ใส่ข้อความอวยพรวันสำคัญแบบ 3D หรูหราเด่นชัดตรงกลางภาพ (สำหรับวันสำคัญไทยให้ใช้ **ภาษาไทย** เป็นค่าเริ่มต้น เช่น `สุขสันต์วันพ่อแห่งชาติ`, `สุขสันต์วันแม่แห่งชาติ`, `สุขสันต์วันเด็กแห่งชาติ` ยกเว้นวันสากลที่ผู้ใช้ระบุเป็นภาษาอังกฤษ เช่น `HAPPY NEW YEAR 2027`) พร้อมเว้นขอบปลอดภัย (safe margins) และลงท้ายด้วย `no watermark, no extra text`
+2. **สร้างรูปภาพจริง** โดยนำ `landscape_prompt` และ `square_prompt` ไปเจนรูปจริงผ่าน `image-generator` (ห้ามหยุดแค่เขียน prompt)
+3. **ประกอบรูปลงกรอบ Template** (เลือกตามที่ผู้ใช้ระบุ):
+   - **`กรอบเต็ม` (`Classic`)** — ใช้กรอบทึบสีน้ำตาลเข้มหนาด้านนอก ผ่าน `php scripts/compose_article_image.php` (16:9 ใช้ `public/images/landscape article template.PNG`, 1:1 ใช้ `public/images/squae article template.PNG`)
+   - **`กรอบบาง` (`Minimal`)** — ภาพเต็มเฟรม (Full-bleed) + เส้นกรอบทองบางๆ ด้านใน + โลโก้ `[S] SUPERNUMBER` ด้านบน + Footer โปร่ง (`SUPERNUMBER.CO.TH` และช่องทางติดต่อ) ด้านล่าง (สไตล์ *มกรา พารวย* / *คริสต์มาส*) ใช้ฟอนต์ `Kanit` / `Cinzel` จาก `public/fonts/`
+4. **บันทึกและผูก Path ไว้ในโฟลเดอร์บทความเดียวกันทั้งหมด (Single Source of Truth)**:
+   - **เก็บรูปทุกไฟล์ของบทความไว้ที่เดียว:** `storage/app/public/articles/{year}/{slug}/` (เชื่อมกับ `public/storage` ผ่าน symlink แล้ว ไม่ต้องคัดลอกซ้ำและห้ามแยกไปเก็บที่ `public/images/assets/{year}/{slug}/`)
+     - รูปต้นฉบับ (raw): `raw-landscape.jpg`, `raw-square.jpg`
+     - รูปปกที่ประกอบเสร็จแล้ว: `{slug}_cover.png` (16:9) และ `{slug}.png` (1:1)
+   - จากนั้นอัปเดต `cover_image_path`, `cover_image_square_path`, `cover_image_landscape_path` ให้ชี้ไปยังรูปที่ประกอบเสร็จแล้วในโฟลเดอร์เดียวกัน
+   - **วัตถุดิบที่ใช้ซ้ำข้ามบทความเท่านั้น** (เช่น รูปพรีเซนเตอร์/พื้นหลังกลาง): เก็บที่ `public/images/assets/shared/`
+
+---
+
 ## UI Testing & Visual Regressions (E2E)
 
 ### The Problem: Unit/Feature Tests Cannot Catch Layout Bugs
@@ -93,6 +112,7 @@ For UI changes that involve visual positioning, z-index stacking, responsive bre
 - **Template Engine:** Blade (.blade.php)
 - **Styling:** Tailwind CSS
 - **Location:** `resources/views/admin/`
+- **No Emoji in Web UI:** ห้ามใส่ Emoji ลงในหน้าเว็บไซต์ (ทั้งฝั่งหน้าเว็บหลักและหน้า Admin) ให้ใช้ข้อความเรียบหรูหรือไอคอน SVG แทนเสมอ
 
 ### Database Rules
 

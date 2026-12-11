@@ -436,6 +436,164 @@ class AdminArticleMediaTest extends TestCase
         $response->assertSee('"image": "' . asset('storage/articles/2026/thai-goverment-lottery-202605first/landscape.png') . '"', false);
     }
 
+    public function test_admin_articles_index_displays_landscape_thumbnail_with_hover_preview(): void
+    {
+        Storage::fake('public');
+
+        $manager = User::factory()->create([
+            'username' => 'manager-article-thumbs',
+            'role' => User::ROLE_MANAGER,
+            'is_active' => true,
+        ]);
+
+        Article::query()->create([
+            'title' => 'Dual Cover Article',
+            'slug' => 'dual-cover-article',
+            'excerpt' => 'Excerpt',
+            'content' => '<p>Content</p>',
+            'is_published' => false,
+            'cover_image_path' => 'images/new_year_2570_square.png',
+            'cover_image_square_path' => 'images/new_year_2570_square.png',
+            'cover_image_landscape_path' => 'images/new_year_2570_landscape.png',
+        ]);
+
+        Article::query()->create([
+            'title' => 'Legacy Square Only Article',
+            'slug' => 'legacy-square-only-article',
+            'excerpt' => 'Excerpt',
+            'content' => '<p>Content</p>',
+            'is_published' => false,
+            'cover_image_path' => 'articles/2026/legacy-square.png',
+            'cover_image_square_path' => 'articles/2026/legacy-square.png',
+            'cover_image_landscape_path' => null,
+        ]);
+
+        Article::query()->create([
+            'title' => 'No Cover Article',
+            'slug' => 'no-cover-article',
+            'excerpt' => 'Excerpt',
+            'content' => '<p>Content</p>',
+            'is_published' => false,
+            'cover_image_path' => null,
+            'cover_image_square_path' => null,
+            'cover_image_landscape_path' => null,
+        ]);
+
+        $response = $this
+            ->withSession($this->managerSession($manager))
+            ->get(route('admin.articles'));
+
+        $response->assertOk();
+        $response->assertSee('id="article-cover-hover-preview"', false);
+        $response->assertSee('id="article-cover-hover-preview-img"', false);
+        $response->assertSee('article-cover-thumb--interactive', false);
+        $response->assertSee('data-preview-src="' . Storage::disk('public')->url('images/new_year_2570_landscape.png') . '"', false);
+        $response->assertSee('data-preview-title="Dual Cover Article"', false);
+        $response->assertDontSee('images/new_year_2570_square.png', false);
+        $response->assertSee('data-preview-src="' . Storage::disk('public')->url('articles/2026/legacy-square.png') . '"', false);
+        $response->assertSee('article-cover-thumb__empty', false);
+    }
+
+    public function test_manager_can_save_recommended_number_groups_and_show_renders_random_matching_numbers(): void
+    {
+        $manager = User::factory()->create([
+            'username' => 'manager-number-groups',
+            'role' => User::ROLE_MANAGER,
+            'is_active' => true,
+        ]);
+
+        $matchingActive = \App\Models\PhoneNumber::query()->create([
+            'phone_number' => '0956651451',
+            'number_sum' => 42,
+            'service_type' => \App\Models\PhoneNumber::SERVICE_TYPE_PREPAID,
+            'network_code' => \App\Models\PhoneNumber::NETWORK_TRUE,
+            'sale_price' => 2900,
+            'status' => \App\Models\PhoneNumber::STATUS_ACTIVE,
+        ]);
+
+        $matchingSold = \App\Models\PhoneNumber::query()->create([
+            'phone_number' => '0819991459',
+            'number_sum' => 55,
+            'service_type' => \App\Models\PhoneNumber::SERVICE_TYPE_PREPAID,
+            'network_code' => \App\Models\PhoneNumber::NETWORK_TRUE,
+            'sale_price' => 2900,
+            'status' => \App\Models\PhoneNumber::STATUS_SOLD,
+        ]);
+
+        $nonMatchingActive = \App\Models\PhoneNumber::query()->create([
+            'phone_number' => '0827778889',
+            'number_sum' => 64,
+            'service_type' => \App\Models\PhoneNumber::SERVICE_TYPE_PREPAID,
+            'network_code' => \App\Models\PhoneNumber::NETWORK_TRUE,
+            'sale_price' => 1900,
+            'status' => \App\Models\PhoneNumber::STATUS_ACTIVE,
+        ]);
+
+        $storeResponse = $this
+            ->withSession($this->managerSession($manager))
+            ->post(route('admin.articles.store'), [
+                'title' => 'บทความวันเด็กทดสอบชุดเลข',
+                'slug' => 'childrens-day-number-groups-test',
+                'excerpt' => 'Excerpt',
+                'content' => '<p>เนื้อหาทดสอบ</p>',
+                'is_published' => '1',
+                'recommended_number_groups' => [
+                    ['title' => 'เด็กเรียนดี', 'numbers' => '145 541 451'],
+                    ['title' => '', 'numbers' => '789'],
+                ],
+            ]);
+
+        $storeResponse->assertRedirect(route('admin.articles'));
+
+        $article = Article::query()->where('slug', 'childrens-day-number-groups-test')->firstOrFail();
+
+        $this->assertSame([
+            ['title' => 'เด็กเรียนดี', 'numbers' => ['145', '541', '451']],
+            ['title' => 'เบอร์มงคลแนะนำ', 'numbers' => ['789']],
+        ], $article->recommended_number_groups);
+
+        $showResponse = $this->get(route('articles.show', $article->slug));
+        $showResponse->assertOk();
+        $showResponse->assertSee('เด็กเรียนดี');
+        $showResponse->assertDontSee('ชุดเลข 145, 541, 451');
+        $showResponse->assertSee('phone=0956651451', false);
+        $showResponse->assertDontSee('0819991459');
+        $showResponse->assertDontSee('0827778889');
+    }
+
+    public function test_admin_article_forms_include_pair_meaning_picker_catalog(): void
+    {
+        $manager = User::factory()->create([
+            'username' => 'manager-pair-picker',
+            'role' => User::ROLE_MANAGER,
+            'is_active' => true,
+        ]);
+
+        \App\Models\PairMeaning::query()->create([
+            'pair' => '14',
+            'status' => 'good',
+            'short_meaning' => 'สติปัญญาดี วาจาไพเราะ เรียนรู้ไว',
+            'long_meaning' => 'ความหมายเต็มเลขคู่ 14',
+        ]);
+
+        $catalog = \App\Models\PhoneNumber::goodPairsByTopic();
+        $studyTopic = collect($catalog)->firstWhere('topic', 'สติปัญญา/การเรียนรู้');
+
+        $this->assertNotNull($studyTopic);
+        $pair14 = collect($studyTopic['pairs'])->firstWhere('pair', '14');
+        $this->assertNotNull($pair14);
+        $this->assertStringContainsString('สติปัญญาดี', $pair14['meaning']);
+
+        $createResponse = $this
+            ->withSession($this->managerSession($manager))
+            ->get(route('admin.articles.create'));
+
+        $createResponse->assertOk();
+        $createResponse->assertSee('data-toggle-pair-picker', false);
+        $createResponse->assertSee('เลือกเลขคู่จากคลังความหมาย');
+        $createResponse->assertSee('สติปัญญา\/การเรียนรู้', false);
+    }
+
     /**
      * @return array<string, mixed>
      */

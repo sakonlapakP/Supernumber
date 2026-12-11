@@ -21,6 +21,7 @@
 | `cover_image_path` | string | path รูปปก (square SVG/PNG) |
 | `cover_image_square_path` | string | path รูป square 1:1 |
 | `cover_image_landscape_path` | string | path รูป landscape 16:9 |
+| `recommended_number_groups` | json | ชุดหัวข้อ + เลขที่เกี่ยวข้อง (`[{"title":"เด็กเรียนดี","numbers":["145","541","451"]}]`) สำหรับสุ่มเบอร์ที่ว่างและมีเลขดังกล่าวมาแสดงท้ายบทความ (รองรับทั้งพิมพ์เลขเองและเลือกเลขคู่ตามหมวดความหมายจาก `PhoneNumber::goodPairsByTopic()`) |
 
 ---
 
@@ -352,3 +353,92 @@ LOTTERY_MSG_LINE_REGULAR_MANUAL=... # LINE message สำหรับบทค�
 - ✅ Meta description: 120-155 ตัวอักษร
 - ✅ Keywords: 5 คำ
 - ✅ LSI Keywords: 10 คำ
+
+---
+
+## 🎉 บทความวันขึ้นปีใหม่ พ.ศ. 2570 (ค.ศ. 2027)
+
+- **วันที่สร้าง / อัปเดต:** 2 ธันวาคม 2026 (ปรับแนวคำอวยพร 6 ธันวาคม 2026)
+- **ชื่อบทความ (Title):** `สุขสันต์วันปีใหม่ 2570`
+- **วันเวลาเผยแพร่อัตโนมัติ:** `2027-01-01 09:00` (`Asia/Bangkok`) | `is_published: false`, `is_auto_post: true`
+- **Slug:** `new-year-blessings-2570`
+- **หัวข้อ:** คำอวยพรวันปีใหม่ 2570 แบ่งตามผู้รับ และบทกลอนสวัสดีปีใหม่ 2570 (ไม่ใส่ประวัติศาสตร์ และไม่เชื่อมโยงตัวเลข/โหราศาสตร์)
+- **SEO:** Meta description 145 ตัวอักษร | 5 keywords | 10 LSI keywords
+- **รูปภาพปก (Compose บน Template แบรนด์ Supernumber):**
+  - Landscape (`1582×994`): `public/images/holidays/new_year_2570_landscape.png` → `images/new_year_2570_landscape.png`
+  - Square (`1254×1254`): `public/images/holidays/new_year_2570_square.png` → `images/new_year_2570_square.png`
+- **Seeder / Migration:** `Database\Seeders\NewYear2570ArticleSeeder` และ `database/migrations/2026_12_02_210000_seed_new_year_2570_article.php` (ซิงค์รูปลง `public` disk + อัปเดตสถานะ `article_plans` วันที่ `2027-01-01` เป็น `done`)
+- **Feature Test:** `tests/Feature/NewYear2570ArticleSeederTest.php`
+
+### ข้อกำหนดเพิ่มเติม: วันสำคัญที่ไม่ใช่วันประวัติศาสตร์
+- สำหรับวันสำคัญที่ไม่ใช่วันประวัติศาสตร์ เช่น **วันปีใหม่, วันพ่อ, วันแม่** ให้ตั้งชื่อบทความแบบสั้นกระชับตรงประเด็น (เช่น `สุขสันต์วันปีใหม่ 2570`, `สุขสันต์วันแม่ ...`, `สุขสันต์วันพ่อ ...`)
+- เน้นเนื้อหาเป็น **คำอวยพรและบทกลอนอบอุ่น** เท่านั้น ไม่ต้องใส่เนื้อหาประวัติศาสตร์หรือประวัติความเป็นมา (เก็บแนวประวัติศาสตร์ไว้เฉพาะวันสำคัญทางประวัติศาสตร์ เช่น วันจักรี, วันรัฐธรรมนูญ)
+
+### การแสดงผลคอลัมน์รูปหน้าปกในหน้า Admin (`/admin/articles`)
+- คอลัมน์ `รูปหน้าปก` ใน `resources/views/admin/articles.blade.php` แสดงเฉพาะ **รูปปกแนวนอนขนาด `96×60px`** (เลือก `cover_image_landscape_path` เป็นหลัก พร้อม fallback ไป `cover_image_path ?: cover_image_square_path` สำหรับบทความเก่า)
+- เมื่อเอาเมาส์ชี้ (Hover) หรือโฟกัสที่รูปปก จะแสดงกล่องพรีวิวรูปใหญ่แบบลอย (`#article-cover-hover-preview`, `position: fixed`, กว้างสูงสุด `400px`) พร้อมจัดตำแหน่งให้อยู่ในกรอบหน้าจออัตโนมัติไม่โดนขอบตารางหรือขอบล่างตัด
+
+---
+
+## บทความวันเด็กแห่งชาติ พ.ศ. 2570 (`childrens-day-blessings-2570`)
+
+- **วันที่อัปเดต:** 11 ธันวาคม 2026
+- **ชื่อบทความ (Title):** `สุขสันต์วันเด็ก กับคู่เลขเสริมสติปัญญาดี เบอร์มงคลเหมาะกับวัยเรียน`
+- **วันเวลาเผยแพร่อัตโนมัติ:** `2027-01-09 09:00` (`Asia/Bangkok`) | `is_published: false`, `is_auto_post: true`
+- **Slug:** `childrens-day-blessings-2570`
+- **เนื้อหา:** ปรับปรุงจากคอนเทนต์เก่าเรื่องวันเด็ก โดยขยายเนื้อหา SEO คู่เลขเสริมสติปัญญาดี (`14 / 41`, `15 / 51`, `16 / 61`) และเคล็ดลับเลือกเบอร์สำหรับวัยเรียน/นักศึกษา พร้อมตัดรายชื่อเบอร์เก่าและโปรซิมออก เปลี่ยนเป็น CTA ไปยัง `www.supernumber.co.th` และ LINE `@supernumber`
+- **รูปภาพปก (ใช้ฟอนต์ Kanit + กลิ่นอาย Template Supernumber):**
+  - Landscape (`1582×994`): `public/images/holidays/childrens_day_2570_landscape.png` → `articles/2027/childrens-day-blessings-2570/childrens-day-blessings-2570_cover.png`
+  - Square (`1254×1254`): `public/images/holidays/childrens_day_2570_square.png` → `articles/2027/childrens-day-blessings-2570/childrens-day-blessings-2570.png`
+- **Seeder / Migration:** `Database\Seeders\ChildrensDay2570ArticleSeeder` และ `database/migrations/2026_12_11_060500_update_childrens_day_2570_article.php`
+- **Feature Test:** `tests/Feature/ChildrensDay2570ArticleSeederTest.php`
+
+---
+
+## บทความ Evergreen ต้นเดือนมกราคม พ.ศ. 2570 (`january-wealth-lucky-numbers-2570`)
+
+- **วันที่สร้าง:** 11 ธันวาคม 2026
+- **ชื่อบทความ (Title):** `มกรา พารวย เสริมด้วยคู่เลขสวย ร่ำรวยความมงคล รับต้นปี`
+- **วันเวลาเผยแพร่อัตโนมัติ:** `2027-01-05 09:09` (`Asia/Bangkok`) | ประเภท `Evergreen` | `is_published: false`, `is_auto_post: true`
+- **Slug:** `january-wealth-lucky-numbers-2570`
+- **เนื้อหา:** ปรับปรุงจากคอนเทนต์เก่าเรื่องมกรา พารวย เป็นบทความ SEO แนะนำ 5 คู่เลขมงคลเสริมการเงิน (`28/82`, `36/63`, `46/64`, `56/65`, `78/87`) พร้อมวิธีเลือกเบอร์และ CTA สู่ `www.supernumber.co.th` และ LINE `@supernumber`
+- **รูปภาพปก (ใช้ฟอนต์ Kanit + กลิ่นอาย Template Supernumber):**
+  - Landscape (`1582×994`): `public/images/holidays/january_wealth_2570_landscape.png` → `articles/2027/january-wealth-lucky-numbers-2570/january-wealth-lucky-numbers-2570_cover.png`
+  - Square (`1254×1254`): `public/images/holidays/january_wealth_2570_square.png` → `articles/2027/january-wealth-lucky-numbers-2570/january-wealth-lucky-numbers-2570.png`
+- **Seeder / Migration:** `Database\Seeders\JanuaryWealth2570ArticleSeeder` และ `database/migrations/2026_12_11_061500_seed_january_wealth_2570_article.php`
+- **Feature Test:** `tests/Feature/JanuaryWealth2570ArticleSeederTest.php`
+
+---
+
+## บทความ Evergreen ปลายเดือนมกราคม พ.ศ. 2570 (`check-current-number-supernumber-2570`)
+
+- **วันที่สร้าง:** 11 ธันวาคม 2026
+- **ชื่อบทความ (Title):** `ตรวจเช็คเบอร์ปัจจุบัน รู้ทันความก้าวหน้าของอนาคต`
+- **วันเวลาเผยแพร่อัตโนมัติ:** `2027-01-23 09:09` (`Asia/Bangkok`) | ประเภท `Evergreen` | `is_published: false`, `is_auto_post: true`
+- **Slug:** `check-current-number-supernumber-2570`
+- **เนื้อหา:** บทความ SEO โปรโมทบริการวิเคราะห์เบอร์ฟรีด้วยตัวเองบน `www.supernumber.co.th` และบริการจัดวางเบอร์โดย อ.พี่จิมมี่ พร้อมตารางเปรียบเทียบบริการ ขั้นตอน 3 ขั้น และ FAQ (ตัดรายชื่อเบอร์แบบ Hardcode ออก)
+- **รูปภาพปก (ใช้ฟอนต์ Kanit + กลิ่นอาย Template Supernumber):**
+  - Landscape (`1582×994`): `public/images/holidays/check_current_number_2570_landscape.png` → `articles/2027/check-current-number-supernumber-2570/check-current-number-supernumber-2570_cover.png`
+  - Square (`1254×1254`): `public/images/holidays/check-current-number-supernumber-2570/check-current-number-supernumber-2570.png`
+- **Seeder / Migration:** `Database\Seeders\CheckCurrentNumber2570ArticleSeeder` และ `database/migrations/2026_12_11_064500_seed_check_current_number_2570_article.php`
+- **Feature Test:** `tests/Feature/CheckCurrentNumber2570ArticleSeederTest.php`
+
+---
+
+## มาตรฐานความยาวและโครงสร้างบทความ SEO (Evergreen / สาระตัวเลข)
+
+เพื่อให้บทความสามารถแข่งขันติดหน้าแรก Google และรองรับ Featured Snippet ได้จริง บทความประเภท **Evergreen** หรือบทความแนะนำคู่เลขมงคลต้องมีองค์ประกอบครบดังนี้:
+
+- **ความยาวเนื้อหา:** แนะนำ **1,000 – 1,500 คำ** (หรืออย่างน้อย `>= 3,500` ตัวอักษรภาษาไทยหลังตัด HTML tags)
+- **โครงสร้างหัวข้อ (Heading Hierarchy):** ใช้ `<h2>` แบ่งหมวดหลัก และ `<h3>` เจาะลึกรายคู่เลข/รายหัวข้อย่อย (ห้ามใช้ `<h1>` ซ้ำในเนื้อหา)
+- **เนื้อหาที่ต้องมีครบ:**
+  1. **บทนำ (Intro):** เปิดด้วยคีย์เวิร์ดหลักและภาพรวมประโยชน์ที่ผู้อ่านจะได้รับ
+  2. **เจาะลึกคู่เลข:** อธิบายความหมาย จุดเด่น และกลุ่มอาชีพ/กลุ่มเป้าหมายที่เหมาะสม
+  3. **ตารางสรุปเปรียบเทียบ (`<table>`):** สรุปคู่เลข พลังเด่น และกลุ่มที่แนะนำ เพื่อช่วยให้อ่านง่ายและเพิ่มโอกาสติด Google Featured Snippet
+  4. **หลักการจัดวางเลข 7 หลักท้าย + ข้อควรเลี่ยง:** แนะนำวิธีจัดตำแหน่งและคู่เลขที่ควรหลีกเลี่ยง
+  5. **คำถามที่พบบ่อย (FAQ):** อย่างน้อย 3–4 คำถาม-คำตอบ เพื่อดัก Long-tail Keywords
+  6. **CTA ปิดท้าย:** ชวนเลือกดูเบอร์และวิเคราะห์เบอร์ฟรีที่ `www.supernumber.co.th`, โทร `096-323-2656, 096-323-2665`, LINE `@supernumber` (ไม่ใส่รายชื่อเบอร์แบบ Hardcode และไม่ใส่ Emoji ในเนื้อหาเว็บ)
+- **SEO Metadata:**
+  - `meta_description`: 120–155 ตัวอักษร
+  - `keywords`: 5 คำหลัก
+  - `lsi_keywords`: 10 คำรอง/คำที่เกี่ยวข้อง

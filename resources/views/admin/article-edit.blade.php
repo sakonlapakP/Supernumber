@@ -375,6 +375,8 @@
         <input type="text" name="lsi_keywords" class="admin-input" value="{{ old('lsi_keywords', $article->lsi_keywords) }}" placeholder="เช่น เปลี่ยนเบอร์, พลังตัวเลข, ทำนายดวง" />
       </div>
 
+      @include('admin.partials.article-recommended-numbers-editor', ['article' => $article])
+
 
 
       <div class="admin-image-grid">
@@ -629,7 +631,7 @@
       textarea.focus();
       return;
     }
-    const template = `Here is the template. Please generate an image of [${text}] inside it. Make sure the edges of the generated image softly fade out (gradient blend) to perfectly match and fill the template without harsh borders.`;
+    const template = `Here is the template. Please generate an ultra-detailed, richly textured, high-resolution image of [${text}] inside it. Expand the artwork to fill almost the entire inner frame, leaving only a thin margin (about 1 cm / ~4%) from the inner gold border lines while keeping the top SUPERNUMBER logo and bottom footer text completely clear and unobstructed. Fill the scene with crisp focus, intricate details, layered depth, and cinematic lighting, with only a subtle soft fade (gradient blend) at the very outer edges so it blends seamlessly into the template without harsh borders. Do not add any text, letters, or watermarks.`;
     
     if (navigator.clipboard && navigator.clipboard.writeText) {
       navigator.clipboard.writeText(template).then(() => {

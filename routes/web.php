@@ -3952,11 +3952,11 @@ Route::prefix('admin')->name('admin.')->group(function () use (
                         ],
                         'landscape_prompt' => [
                             'type' => 'string',
-                            'description' => 'Prompt ภาษาอังกฤษที่ละเอียดสำหรับส่งให้ Midjourney/DALL-E เจนรูปหน้าปกบทความขนาด 16:9'
+                            'description' => 'Prompt ภาษาอังกฤษแบบละเอียดสูง (ความยาว 60-100 คำ) สำหรับเจนรูปหน้าปกบทความขนาด 16:9 ต้องระบุให้ครบ: 1) ตัวแบบหลักและองค์ประกอบย่อยที่สื่อถึงเนื้อหา 2) ฉากหน้า ฉากกลาง และฉากหลังที่มีมิติ 3) แสงเงาและบรรยากาศ (เช่น warm golden lighting, volumetric light, cinematic depth of field) 4) พื้นผิวและรายละเอียดที่ประณีต (ultra-detailed, rich textures, editorial photography style) 5) โทนสีที่หรูหราสมจริง และลงท้ายด้วย no text, no letters, no watermark'
                         ],
                         'square_prompt' => [
                             'type' => 'string',
-                            'description' => 'Prompt ภาษาอังกฤษที่ละเอียดสำหรับส่งให้ Midjourney/DALL-E เจนรูปเนื้อหาบทความขนาด 1:1'
+                            'description' => 'Prompt ภาษาอังกฤษแบบละเอียดสูง (ความยาว 60-100 คำ) สำหรับเจนรูปเนื้อหาบทความขนาด 1:1 ต้องระบุให้ครบ: 1) ตัวแบบหลักตรงกลางที่โดดเด่นและองค์ประกอบเสริมรอบข้าง 2) เลเยอร์ฉากหน้าและฉากหลังที่มีมิติ 3) แสงเงาและบรรยากาศ (เช่น dramatic warm studio lighting, soft bokeh, glowing accents) 4) พื้นผิวและรายละเอียดคมชัด (ultra-detailed, intricate textures, high-end photography style) 5) โทนสีที่กลมกลืน และลงท้ายด้วย no text, no letters, no watermark'
                         ]
                     ],
                     'required' => [
@@ -4518,6 +4518,11 @@ Route::prefix('admin')->name('admin.')->group(function () use (
             'meta_description' => ['nullable', 'string', 'max:2000'],
             'keywords' => ['nullable', 'string'],
             'lsi_keywords' => ['nullable', 'string'],
+            'recommended_numbers_heading' => ['nullable', 'string', 'max:255'],
+            'recommended_number_groups' => ['nullable', 'array'],
+            'recommended_number_groups.*.title' => ['nullable', 'string', 'max:120'],
+            'recommended_number_groups.*.numbers' => ['nullable'],
+            'recommended_number_groups.*.excluded_numbers' => ['nullable'],
             'published_at' => ['nullable'],
             'land_path' => ['nullable', 'string', 'max:500'],
             'sq_path' => ['nullable', 'string', 'max:500'],
@@ -4627,6 +4632,14 @@ Route::prefix('admin')->name('admin.')->group(function () use (
                 $articleData['lsi_keywords'] = trim((string) ($data['lsi_keywords'] ?? '')) ?: null;
             }
 
+            if ($articleColumnExists('recommended_numbers_heading')) {
+                $heading = trim((string) ($data['recommended_numbers_heading'] ?? ''));
+                $articleData['recommended_numbers_heading'] = $heading !== '' ? $heading : null;
+            }
+            if ($articleColumnExists('recommended_number_groups')) {
+                $articleData['recommended_number_groups'] = Article::normalizeRecommendedNumberGroups($data['recommended_number_groups'] ?? null);
+            }
+
             if ($articleColumnExists('cover_image_landscape_path')) {
                 $articleData['cover_image_landscape_path'] = $coverImageLandscapePath;
             }
@@ -4716,6 +4729,11 @@ Route::prefix('admin')->name('admin.')->group(function () use (
             'meta_description' => ['nullable', 'string', 'max:2000'],
             'keywords' => ['nullable', 'string'],
             'lsi_keywords' => ['nullable', 'string'],
+            'recommended_numbers_heading' => ['nullable', 'string', 'max:255'],
+            'recommended_number_groups' => ['nullable', 'array'],
+            'recommended_number_groups.*.title' => ['nullable', 'string', 'max:120'],
+            'recommended_number_groups.*.numbers' => ['nullable'],
+            'recommended_number_groups.*.excluded_numbers' => ['nullable'],
             'published_at' => ['nullable'],
             'land_path' => ['nullable', 'string', 'max:500'],
             'sq_path' => ['nullable', 'string', 'max:500'],
@@ -4861,6 +4879,14 @@ Route::prefix('admin')->name('admin.')->group(function () use (
 
             if ($articleColumnExists('lsi_keywords')) {
                 $articleData['lsi_keywords'] = trim((string) ($data['lsi_keywords'] ?? '')) ?: null;
+            }
+
+            if ($articleColumnExists('recommended_numbers_heading')) {
+                $heading = trim((string) ($data['recommended_numbers_heading'] ?? ''));
+                $articleData['recommended_numbers_heading'] = $heading !== '' ? $heading : null;
+            }
+            if ($articleColumnExists('recommended_number_groups')) {
+                $articleData['recommended_number_groups'] = Article::normalizeRecommendedNumberGroups($data['recommended_number_groups'] ?? null);
             }
 
             if ($articleColumnExists('cover_image_landscape_path')) {
@@ -5631,6 +5657,11 @@ Route::post('/direct-save-article/{article}', function (Request $request, Articl
         'meta_description' => ['nullable', 'string', 'max:500'],
         'keywords' => ['nullable', 'string'],
         'lsi_keywords' => ['nullable', 'string'],
+        'recommended_numbers_heading' => ['nullable', 'string', 'max:255'],
+        'recommended_number_groups' => ['nullable', 'array'],
+        'recommended_number_groups.*.title' => ['nullable', 'string', 'max:120'],
+        'recommended_number_groups.*.numbers' => ['nullable'],
+        'recommended_number_groups.*.excluded_numbers' => ['nullable'],
         'published_at' => ['nullable'],
         'is_published' => ['nullable', 'boolean'],
         'upload_media_sq' => ['nullable', 'image', 'max:10240'],
@@ -5678,6 +5709,14 @@ Route::post('/direct-save-article/{article}', function (Request $request, Articl
         $articleData['lsi_keywords'] = trim((string) ($data['lsi_keywords'] ?? '')) ?: null;
     }
 
+    if ($articleColumnExists('recommended_numbers_heading')) {
+        $heading = trim((string) ($data['recommended_numbers_heading'] ?? ''));
+        $articleData['recommended_numbers_heading'] = $heading !== '' ? $heading : null;
+    }
+    if ($articleColumnExists('recommended_number_groups')) {
+        $articleData['recommended_number_groups'] = Article::normalizeRecommendedNumberGroups($data['recommended_number_groups'] ?? null);
+    }
+
     if ($articleColumnExists('cover_image_square_path')) {
         $articleData['cover_image_square_path'] = $sqPath;
     }
@@ -5701,6 +5740,11 @@ Route::post('/direct-create-article', function (Request $request) use ($ensureAd
         'meta_description' => ['nullable', 'string', 'max:500'],
         'keywords' => ['nullable', 'string'],
         'lsi_keywords' => ['nullable', 'string'],
+        'recommended_numbers_heading' => ['nullable', 'string', 'max:255'],
+        'recommended_number_groups' => ['nullable', 'array'],
+        'recommended_number_groups.*.title' => ['nullable', 'string', 'max:120'],
+        'recommended_number_groups.*.numbers' => ['nullable'],
+        'recommended_number_groups.*.excluded_numbers' => ['nullable'],
         'published_at' => ['nullable'],
         'is_published' => ['nullable', 'boolean'],
         'upload_media_sq' => ['nullable', 'image', 'max:10240'],
@@ -5745,6 +5789,14 @@ Route::post('/direct-create-article', function (Request $request) use ($ensureAd
 
     if ($articleColumnExists('lsi_keywords')) {
         $articleData['lsi_keywords'] = trim((string) ($data['lsi_keywords'] ?? '')) ?: null;
+    }
+
+    if ($articleColumnExists('recommended_numbers_heading')) {
+        $heading = trim((string) ($data['recommended_numbers_heading'] ?? ''));
+        $articleData['recommended_numbers_heading'] = $heading !== '' ? $heading : null;
+    }
+    if ($articleColumnExists('recommended_number_groups')) {
+        $articleData['recommended_number_groups'] = Article::normalizeRecommendedNumberGroups($data['recommended_number_groups'] ?? null);
     }
 
     if ($articleColumnExists('cover_image_square_path')) {

@@ -13,6 +13,10 @@
     - `slug`: ต้อง Unique และถูกสร้างแบบ SEO-friendly (Slug-based routing)
     - `sanitizedContent`: มีการใช้ `ArticleContentSanitizer` เพื่อคุมคุณภาพ HTML
 - **Media Management:** ระบบจัดเก็บรูปภาพบทความจะแยกตาม `/articles/{year}/{slug}` เพื่อความเป็นระเบียบ
+- **AI Image Generation (บังคับทุกครั้งที่สร้างบทความ):**
+    - ต้องเขียน `landscape_prompt` (16:9) และ `square_prompt` (1:1) แบบละเอียดสูง (60-100 คำ, ไม่มีตัวอักษร/ลายน้ำ)
+    - ต้องนำ Prompt ไป **สร้างรูปภาพจริง** (ผ่าน `image-generator`) แล้วประกอบลงกรอบ Template ด้วย `php scripts/compose_article_image.php` (`public/images/landscape article template.PNG` และ `public/images/squae article template.PNG`)
+    - บันทึกลง `storage/app/public/articles/{year}/{slug}/` และผูก `cover_image_path`, `cover_image_square_path`, `cover_image_landscape_path` ให้ครบ **ห้ามปล่อยเป็นกรอบ Template เปล่า**
 - **Automation:** 
     - `is_auto_post`: ตั้งเวลาโพสต์อัตโนมัติ
     - `is_line_broadcasted`: ระบบจะยิงบทความใหม่เข้า LINE Group อัตโนมัติเมื่อโพสต์
