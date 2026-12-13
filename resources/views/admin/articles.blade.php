@@ -65,10 +65,10 @@
        $isManager = session('admin_user_role') === \App\Models\User::ROLE_MANAGER;
     @endphp
     <div class="admin-page-head">
-      <div>
-        <div style="display:flex; align-items:center; gap:12px; flex-wrap:wrap;">
+      <div class="articles-period-wrap">
+        <div class="articles-period-bar" style="display:flex; align-items:center; gap:12px; flex-wrap:wrap;">
           <h1 style="margin:0;">บทความ</h1>
-          <span class="admin-muted" style="font-size:14px; font-weight:700;">(1 ม.ค. - 31 ธ.ค. {{ $planYear + 543 }})</span>
+          <span class="admin-muted articles-period-range" style="font-size:14px; font-weight:700;">(1 ม.ค. - 31 ธ.ค. {{ $planYear + 543 }})</span>
           <select id="unified-year-filter" class="admin-input" style="width: 95px; font-size: 13px; font-weight: 700; color: #7c3aed; cursor: pointer; padding: 6px 10px; border-color: #ddd6fe;">
             @foreach($planYearOptions as $yr => $label)
               <option value="{{ $yr }}" {{ $planYear === $yr ? 'selected' : '' }}>{{ $label }}</option>
@@ -81,6 +81,7 @@
             @endforeach
           </select>
           <a href="{{ route('admin.articles', ['plan_year' => now()->year, 'month_plan' => $currentMonthName]) }}"
+             class="articles-today-btn"
              style="white-space: nowrap; padding: 7px 12px; border-radius: 10px; font-size: 13px; font-weight: 700; text-decoration: none; border: 1px solid #e2e8f0; transition: all 0.15s;
                     background: {{ ($planYear === now()->year && request('month_plan') === $currentMonthName) ? '#7c3aed' : '#f1f5f9' }};
                     color: {{ ($planYear === now()->year && request('month_plan') === $currentMonthName) ? '#fff' : '#475569' }};">
@@ -1000,7 +1001,12 @@
       .plan-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 24px; flex-wrap: wrap; gap: 16px; }
       .plan-title { margin: 0; font-size: 20px; font-weight: 800; color: #1e293b; display: flex; align-items: center; gap: 10px; }
       .plan-status-summary { font-size: 14px; font-weight: 700; background: #f1f5f9; padding: 6px 14px; border-radius: 99px; color: #475569; }
-      .plan-table-wrap { background: white; border-radius: 16px; border: 1px solid #e2e8f0; overflow: hidden; box-shadow: 0 4px 12px rgba(0,0,0,0.03); }
+      .plan-table-wrap { background: white; border-radius: 16px; border: 1px solid #e2e8f0; overflow: visible; box-shadow: 0 4px 12px rgba(0,0,0,0.03); }
+      .plan-table thead tr:first-child th:first-child { border-top-left-radius: 15px; }
+      .plan-table thead tr:first-child th:last-child { border-top-right-radius: 15px; }
+      .plan-table tbody tr:last-child td:first-child { border-bottom-left-radius: 15px; }
+      .plan-table tbody tr:last-child td:last-child { border-bottom-right-radius: 15px; }
+      .article-admin-card .admin-table-wrap { overflow: visible; }
       .plan-table { width: 100%; border-collapse: collapse; font-family: 'Kanit', sans-serif; }
       .plan-table th { background: #f8fafc; text-align: left; padding: 14px 18px; font-size: 13px; font-weight: 700; color: #64748b; border-bottom: 2px solid #f1f5f9; }
       .plan-table td { padding: 14px 18px; font-size: 14px; color: #334155; border-bottom: 1px solid #f1f5f9; }
@@ -1012,14 +1018,472 @@
       .plan-row--lottery td { color: #854d0e; }
       .month-divider { background: #f1f5f9; font-weight: 800; color: #475569; padding: 10px 18px; font-size: 13px; }
       .check-icon { color: #10b981; font-weight: 900; margin-right: 8px; font-size: 16px; }
-      .type-pill { display: inline-block; padding: 2px 10px; border-radius: 6px; font-size: 11px; font-weight: 700; text-transform: uppercase; }
+      .type-pill { display: inline-block; padding: 2px 10px; border-radius: 6px; font-size: 11px; font-weight: 700; text-transform: uppercase; background: #f1f5f9; color: #475569; }
       .type-pill--หวย { background: #fef2f2; color: #ef4444; }
       .type-pill--วันสำคัญ { background: #eff6ff; color: #3b82f6; }
       .type-pill--วันมู { background: #faf5ff; color: #9333ea; }
       .type-pill--evergreen { background: #f0fdf4; color: #16a34a; }
       .type-pill--กระแสวันนี้ { background: #fff7ed; color: #ea580c; }
+      .type-pill--บทวิเคราะห์ { background: #eef2ff; color: #4f46e5; }
+      .type-pill--บทความนอกแผน { background: #f1f5f9; color: #475569; }
+
+      /* Unified article + plan table */
+      .unified-article-table th { white-space: nowrap; }
+      .unified-article-table td { vertical-align: middle; }
+      .unified-article-table .admin-action-group {
+        display: flex;
+        align-items: center;
+        justify-content: flex-start;
+        flex-wrap: nowrap;
+        gap: 6px;
+      }
+      .unified-article-table .admin-action-group .admin-button--compact {
+        padding: 6px 10px;
+        font-size: 12px;
+        min-height: 32px;
+        white-space: nowrap;
+      }
+      .unified-row--published { background: #f0fdf4 !important; }
+      .unified-row--has-article { background: #ffffff !important; }
+      .unified-row--overdue { background: #fef2f2 !important; }
+      .unified-date-cell { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; font-weight: 700; color: #1e293b; }
+      .unified-date-line { display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; }
+      .unified-date-text { white-space: nowrap; }
+      .unified-date-topic { font-size: 12px; font-weight: 600; color: #6d28d9; line-height: 1.3; }
+      .unified-date-status { display: inline-flex; align-items: center; gap: 4px; flex-wrap: wrap; margin-top: 2px; }
+      .unified-date-status .admin-status-pill,
+      .unified-date-status .plan-status-cell { font-size: 11.5px; padding: 2px 9px; line-height: 1.35; }
+      .unified-date-badges { display: none; }
+      .unified-status-dot { width: 8px; height: 8px; border-radius: 999px; flex-shrink: 0; }
+      .unified-date-text--muted { color: #64748b; font-weight: 600; font-size: 13px; }
+      .unified-cover-placeholder {
+        width: 96px;
+        height: 60px;
+        border-radius: 8px;
+        border: 1px dashed #cbd5e1;
+        background: rgba(248, 250, 252, 0.7);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      .unified-topic-head { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-bottom: 4px; }
+      .unified-link-tag {
+        display: inline-block;
+        padding: 1px 8px;
+        border-radius: 999px;
+        font-size: 11px;
+        font-weight: 600;
+        background: #ecfdf5;
+        color: #047857;
+        border: 1px solid #a7f3d0;
+      }
+      .unified-link-tag--standalone {
+        background: #f8fafc;
+        color: #64748b;
+        border-color: #e2e8f0;
+      }
+      .unified-article-title { font-weight: 700; color: #0f172a; line-height: 1.35; }
+      .unified-article-slug { font-size: 12px; margin-top: 2px; word-break: break-all; }
+      .unified-plan-note { font-size: 12px; color: #6d28d9; margin-top: 3px; font-weight: 500; }
+      .unified-plan-topic { font-weight: 600; color: #334155; line-height: 1.35; }
+      .unified-plan-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+      .unified-write-btn {
+        font-size: 12px !important;
+        padding: 6px 12px !important;
+        min-height: 32px;
+        white-space: nowrap;
+      }
+      .unified-plan-edit-btn {
+        width: 32px;
+        height: 32px;
+        border-radius: 8px;
+        flex-shrink: 0;
+      }
+      .month-divider--undated td {
+        background: #fef3c7 !important;
+        color: #92400e !important;
+      }
+      .unified-filter-bar {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        flex-wrap: wrap;
+        margin-bottom: 16px;
+      }
+      /* Row Action Dropdown */
+      .row-action-dropdown {
+        position: relative;
+        display: inline-block;
+      }
+      .row-action-trigger {
+        list-style: none;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        padding: 7px 14px;
+        min-height: 36px;
+        border-radius: 10px;
+        border: 1px solid #cbd5e1;
+        background: #ffffff;
+        color: #1e293b;
+        font-family: 'Kanit', sans-serif;
+        font-size: 13px;
+        font-weight: 600;
+        cursor: pointer;
+        white-space: nowrap;
+        transition: background 0.15s, border-color 0.15s, color 0.15s, box-shadow 0.15s;
+        user-select: none;
+      }
+      .row-action-trigger::-webkit-details-marker { display: none; }
+      .row-action-trigger:hover {
+        background: #f8fafc;
+        border-color: #94a3b8;
+      }
+      .row-action-dropdown[open] > .row-action-trigger {
+        background: #f5f3ff;
+        border-color: #7c3aed;
+        color: #6d28d9;
+        box-shadow: 0 0 0 3px rgba(124, 58, 237, 0.12);
+      }
+      .row-action-chevron {
+        width: 14px;
+        height: 14px;
+        transition: transform 0.18s ease;
+      }
+      .row-action-dropdown[open] .row-action-chevron {
+        transform: rotate(180deg);
+      }
+      .row-action-menu {
+        position: absolute;
+        right: 0;
+        top: calc(100% + 6px);
+        min-width: 215px;
+        background: #ffffff;
+        border: 1px solid #e2e8f0;
+        border-radius: 14px;
+        padding: 6px;
+        box-shadow: 0 14px 32px rgba(15, 23, 42, 0.16), 0 2px 6px rgba(15, 23, 42, 0.06);
+        z-index: 60;
+        text-align: left;
+      }
+      .row-action-dropdown.is-dropup .row-action-menu {
+        top: auto;
+        bottom: calc(100% + 6px);
+      }
+      .row-action-menu .row-action-item {
+        width: 100%;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 9px 12px;
+        border: none;
+        border-radius: 9px;
+        background: transparent !important;
+        color: #1e293b;
+        font-family: 'Kanit', sans-serif;
+        font-size: 13px;
+        font-weight: 500;
+        text-decoration: none;
+        text-align: left;
+        cursor: pointer;
+        transition: background 0.12s, color 0.12s;
+      }
+      .row-action-menu .row-action-item svg {
+        width: 16px;
+        height: 16px;
+        flex-shrink: 0;
+        color: #64748b;
+      }
+      .row-action-menu .row-action-item:hover {
+        background: #f1f5f9 !important;
+        color: #0f172a;
+      }
+      .row-action-menu .row-action-item:hover svg {
+        color: #334155;
+      }
+      .row-action-menu .row-action-item--fb:hover {
+        background: #eff6ff !important;
+        color: #1d4ed8;
+      }
+      .row-action-menu .row-action-item--fb:hover svg { color: #1d4ed8; }
+      .row-action-menu .row-action-item--line:hover {
+        background: #ecfdf5 !important;
+        color: #047857;
+      }
+      .row-action-menu .row-action-item--line:hover svg { color: #047857; }
+      .row-action-menu .row-action-item--danger {
+        color: #dc2626 !important;
+        font-weight: 600;
+      }
+      .row-action-menu .row-action-item--danger svg { color: #dc2626; }
+      .row-action-menu .row-action-item--danger:hover {
+        background: #fef2f2 !important;
+        color: #b91c1c !important;
+      }
+      .row-action-menu .row-action-item--disabled {
+        color: #94a3b8 !important;
+        cursor: not-allowed;
+        background: transparent !important;
+      }
+      .row-action-menu .row-action-item--disabled:hover {
+        background: transparent !important;
+        color: #94a3b8 !important;
+      }
+      .row-action-menu .row-action-item--disabled svg { color: #cbd5e1; }
+      .row-action-divider {
+        height: 1px;
+        background: #f1f5f9;
+        margin: 5px 4px;
+      }
+      .row-action-section-label {
+        padding: 4px 12px 2px;
+        font-size: 11px;
+        font-weight: 700;
+        color: #94a3b8;
+        letter-spacing: 0.02em;
+      }
+      .unified-article-table th.unified-th-actions,
+      .unified-article-table td.unified-col-actions {
+        text-align: right;
+      }
       @media (max-width: 768px) {
-        .plan-table th:nth-child(1), .plan-table td:nth-child(1) { display: none; }
+        /* Compact top period bar: 1 clean row (Year + Month + This Month) */
+        .admin-page-head {
+          margin: 0 -16px 8px;
+          padding: 10px 16px 6px;
+          flex-direction: column;
+          align-items: stretch;
+          gap: 0;
+        }
+        .articles-period-wrap { width: 100%; }
+        .articles-period-bar {
+          display: flex !important;
+          align-items: center;
+          flex-wrap: nowrap !important;
+          gap: 8px !important;
+          width: 100%;
+        }
+        .articles-period-range { display: none !important; }
+        #unified-year-filter {
+          width: 82px !important;
+          flex: 0 0 auto;
+          height: 38px;
+        }
+        #unified-month-filter {
+          flex: 1 1 auto;
+          min-width: 0;
+          width: auto !important;
+          height: 38px;
+        }
+        .articles-today-btn {
+          flex: 0 0 auto;
+          height: 38px;
+          display: inline-flex;
+          align-items: center;
+          padding: 0 12px !important;
+        }
+        .article-admin-actions { display: none !important; }
+
+        /* Compact card header & view tabs */
+        .content-plan-card {
+          padding: 14px 12px 96px;
+          margin-bottom: 16px;
+          border-radius: 18px;
+        }
+        .plan-header {
+          margin-bottom: 14px;
+          gap: 10px;
+        }
+        .plan-title { font-size: 16px; }
+        .plan-header-actions {
+          width: 100%;
+          display: flex;
+          flex-wrap: wrap;
+          align-items: center;
+          justify-content: space-between;
+          gap: 8px;
+        }
+        .planning-toggle-bar {
+          width: 100%;
+          display: grid !important;
+          grid-template-columns: repeat(2, 1fr);
+        }
+        .planning-toggle-bar .view-tab {
+          justify-content: center;
+          padding: 7px 6px;
+          font-size: 12px;
+        }
+        .plan-status-summary {
+          font-size: 12px;
+          padding: 5px 11px;
+        }
+
+        /* Compact 2-column filter bar */
+        .unified-filter-bar {
+          display: grid !important;
+          grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+          gap: 8px;
+          margin-bottom: 12px;
+        }
+        .unified-filter-bar #article-search {
+          grid-column: 1 / -1;
+          min-width: 0 !important;
+          width: 100%;
+          height: 40px;
+          font-size: 14px;
+        }
+        .unified-filter-bar .plan-filter-select {
+          min-width: 0;
+          width: 100%;
+          height: 38px;
+          font-size: 13px;
+          padding: 6px 10px;
+        }
+        .unified-filter-bar .article-admin-toolbar__count {
+          grid-column: 1 / -1;
+          margin-left: 0 !important;
+          text-align: right;
+          font-size: 12px !important;
+        }
+
+        /* Compact Mobile Card Grid for unified table rows */
+        .plan-table-wrap {
+          border-radius: 14px;
+          border-color: #e2e8f0;
+        }
+        .unified-article-table thead { display: none; }
+        .unified-article-table,
+        .unified-article-table tbody {
+          display: block;
+          width: 100%;
+        }
+        .unified-article-table tr.month-divider {
+          display: block;
+          width: 100%;
+        }
+        .unified-article-table tr.month-divider td {
+          display: block;
+          width: 100%;
+          padding: 9px 14px;
+          font-size: 13px;
+        }
+        .unified-article-table tr.unified-row {
+          display: grid;
+          grid-template-columns: 80px minmax(0, 1fr) auto;
+          column-gap: 12px;
+          row-gap: 8px;
+          align-items: start;
+          padding: 12px 14px;
+          border-bottom: 1px solid #e2e8f0;
+        }
+        .unified-article-table tr.unified-row:last-child {
+          border-bottom: none;
+        }
+        .unified-article-table td {
+          padding: 0 !important;
+          border-bottom: none !important;
+          min-width: 0;
+        }
+        /* Row 1: Status pill (first, replacing dot) + Date/time + Topic + Badges (left) | Action Dropdown (top-right) */
+        .unified-article-table td.unified-col-date {
+          grid-column: 1 / 3;
+          grid-row: 1;
+          align-self: center;
+        }
+        .unified-article-table .unified-status-dot {
+          display: none;
+        }
+        .unified-article-table .unified-date-cell {
+          flex-direction: row;
+          flex-wrap: wrap;
+          align-items: center;
+          font-size: 12.5px;
+          gap: 5px;
+          white-space: normal;
+        }
+        .unified-article-table .unified-date-status {
+          order: 1;
+          margin-top: 0;
+        }
+        .unified-article-table .unified-date-status .admin-status-pill,
+        .unified-article-table .unified-date-status .plan-status-cell {
+          font-size: 11px;
+          padding: 2px 8px;
+          line-height: 1.3;
+        }
+        .unified-article-table .unified-date-line {
+          order: 2;
+        }
+        .unified-article-table .unified-date-topic {
+          order: 3;
+        }
+        .unified-article-table .unified-date-badges {
+          order: 4;
+          display: inline-flex;
+          align-items: center;
+          gap: 4px;
+          flex-wrap: wrap;
+        }
+        /* Row 2: Thumbnail (left) + Title & details (right) */
+        .unified-article-table td.unified-col-cover {
+          display: block;
+          grid-column: 1 / 2;
+          grid-row: 2;
+        }
+        .unified-article-table td.unified-col-cover .article-cover-thumb {
+          width: 80px;
+          height: 54px;
+          border-radius: 8px;
+        }
+        .unified-article-table td.unified-col-topic {
+          grid-column: 2 / -1;
+          grid-row: 2;
+        }
+        /* Plan-only rows without a pre-generated cover hide empty cover box so topic spans full width */
+        .unified-article-table tr.unified-row--no-cover td.unified-col-cover {
+          display: none;
+        }
+        .unified-article-table tr.unified-row--no-cover td.unified-col-topic {
+          grid-column: 1 / -1;
+        }
+        .unified-article-table .unified-topic-head {
+          display: none;
+        }
+        .unified-article-table .unified-article-title,
+        .unified-article-table .unified-plan-topic {
+          font-size: 14px;
+          line-height: 1.35;
+        }
+        .unified-article-table .unified-article-slug,
+        .unified-article-table .unified-plan-note,
+        .unified-article-table .unified-plan-sub {
+          font-size: 11.5px;
+          line-height: 1.3;
+        }
+        /* Move Action Dropdown to top-right of Row 1 */
+        .unified-article-table td.unified-col-actions {
+          grid-column: 3 / 4;
+          grid-row: 1;
+          align-self: start;
+          justify-self: end;
+          width: auto;
+          margin-top: 0;
+          padding-top: 0 !important;
+          border-top: none !important;
+          text-align: right;
+        }
+        .unified-article-table .row-action-trigger {
+          min-height: 28px;
+          padding: 4px 10px;
+          font-size: 12px;
+          border-radius: 8px;
+        }
+        .unified-article-table .row-action-menu {
+          right: 0;
+          left: auto;
+          min-width: 210px;
+        }
       }
     </style>
 
@@ -1049,22 +1513,18 @@
       <div class="plan-header plan-header-top">
         <h3 class="plan-title" style="margin:0;">
           <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" style="width:24px;height:24px;color:#7c3aed;"><path stroke-linecap="round" stroke-linejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 012.25-2.25h13.5A2.25 2.25 0 0121 7.5v11.25m-18 0A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75m-18 0v-7.5A2.25 2.25 0 015.25 9h13.5A2.25 2.25 0 0121 11.25v7.5" /></svg>
-          ตารางแผนการเผยแพร่บทความ
+          ตารางบทความและแผนการเผยแพร่
         </h3>
         <div class="plan-header-actions">
           {{-- View Toggle --}}
           <div class="planning-toggle-bar">
+            <button class="view-tab active" data-view="table" title="มุมมองตารางรวม">
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M3.375 19.5h17.25m-17.25 0a1.125 1.125 0 01-1.125-1.125M3.375 19.5h7.5c.621 0 1.125-.504 1.125-1.125m-9.75 0V5.625m0 12.75v-1.5c0-.621.504-1.125 1.125-1.125m18.375 2.625V5.625m0 12.75c0 .621-.504 1.125-1.125 1.125m1.125-1.125v-1.5c0-.621-.504-1.125-1.125-1.125m0 3.75h-7.5A1.125 1.125 0 0112 18.375m9.75-12.75c0-.621-.504-1.125-1.125-1.125H3.375c-.621 0-1.125.504-1.125 1.125m19.5 0v1.5c0 .621-.504 1.125-1.125 1.125M2.25 5.625v1.5c0 .621.504 1.125 1.125 1.125m0 0h17.25m-17.25 0h7.5c.621 0 1.125.504 1.125 1.125M3.375 8.25c-.621 0-1.125.504-1.125 1.125v1.5c0 .621.504 1.125 1.125 1.125m17.25-3.75h-7.5c-.621 0-1.125.504-1.125 1.125m8.625-1.125c.621 0 1.125.504 1.125 1.125v1.5c0 .621-.504 1.125-1.125 1.125" /></svg>
+              ตารางรวม
+            </button>
             <button class="view-tab" data-view="calendar" title="มุมมองปฏิทิน (← →)">
               <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M6.75 3v2.25M17.25 3v2.25M3 18.75V7.5a2.25 2.25 0 012.25-2.25h13.5A2.25 2.25 0 0121 7.5v11.25m-18 0A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75" /></svg>
               ปฏิทิน
-            </button>
-            <button class="view-tab" data-view="timeline" title="มุมมอง Timeline">
-              <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 013 19.875v-6.75zM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V8.625zM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V4.125z" /></svg>
-              Timeline
-            </button>
-            <button class="view-tab" data-view="table" title="มุมมองตาราง">
-              <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M3.375 19.5h17.25m-17.25 0a1.125 1.125 0 01-1.125-1.125M3.375 19.5h7.5c.621 0 1.125-.504 1.125-1.125m-9.75 0V5.625m0 12.75v-1.5c0-.621.504-1.125 1.125-1.125m18.375 2.625V5.625m0 12.75c0 .621-.504 1.125-1.125 1.125m1.125-1.125v-1.5c0-.621-.504-1.125-1.125-1.125m0 3.75h-7.5A1.125 1.125 0 0112 18.375m9.75-12.75c0-.621-.504-1.125-1.125-1.125H3.375c-.621 0-1.125.504-1.125 1.125m19.5 0v1.5c0 .621-.504 1.125-1.125 1.125M2.25 5.625v1.5c0 .621.504 1.125 1.125 1.125m0 0h17.25m-17.25 0h7.5c.621 0 1.125.504 1.125 1.125M3.375 8.25c-.621 0-1.125.504-1.125 1.125v1.5c0 .621.504 1.125 1.125 1.125m17.25-3.75h-7.5c-.621 0-1.125.504-1.125 1.125m8.625-1.125c.621 0 1.125.504 1.125 1.125v1.5c0 .621-.504 1.125-1.125 1.125" /></svg>
-              ตาราง
             </button>
           </div>
           @if($isManager)
@@ -1079,7 +1539,7 @@
       {{-- ══════════════════════════════════════════════════════════════════════
            VIEW 1: CALENDAR
            ══════════════════════════════════════════════════════════════════════ --}}
-      <div class="planning-view" data-view="calendar">
+      <div class="planning-view" data-view="calendar" hidden>
 
         {{-- Calendar nav --}}
         <div class="cal-nav">
@@ -1102,58 +1562,26 @@
         <div id="cal-grid" class="cal-grid" hidden></div>
 
         <p style="font-size:12px;color:#94a3b8;margin-top:12px;font-family:'Kanit',sans-serif;">
-          💡 คลิกวันที่มีแผนเพื่อดูรายละเอียด &nbsp;|&nbsp; ← → เพื่อเปลี่ยนเดือน
+          คลิกวันที่มีแผนเพื่อดูรายละเอียด &nbsp;|&nbsp; ← → เพื่อเปลี่ยนเดือน
         </p>
       </div>
 
       {{-- ══════════════════════════════════════════════════════════════════════
-           VIEW 2: TIMELINE
+           VIEW 2: UNIFIED TABLE (Plans + Articles in a single table)
            ══════════════════════════════════════════════════════════════════════ --}}
-      <div class="planning-view" data-view="timeline" hidden>
+      <div class="planning-view" data-view="table">
 
-        <div class="timeline-nav">
-          <div class="cal-nav-controls">
-            <button class="cal-nav-btn" data-tl-prev title="สัปดาห์ก่อน (←)">&#8592;</button>
-            <span id="tl-nav-label" class="cal-nav-label" style="min-width:260px;">กำลังโหลด...</span>
-            <button class="cal-nav-btn" data-tl-next title="สัปดาห์ถัดไป (→)">&#8594;</button>
-            <button class="cal-nav-today" data-tl-today>สัปดาห์นี้</button>
-          </div>
-        </div>
-
-        <div class="timeline-scroll">
-          <div id="timeline-grid" class="timeline-grid">
-            <div class="cal-loading" style="grid-column:1/-1;">
-              <div class="cal-spinner"></div>
-              <span>กำลังโหลด Timeline...</span>
-            </div>
-          </div>
-        </div>
-
-        {{-- Workload chart --}}
-        <div class="tl-workload" style="margin-top:16px;">
-          <div class="tl-workload-title">📊 ปริมาณงานรายสัปดาห์</div>
-          <div id="tl-chart" class="tl-chart"></div>
-        </div>
-
-        <p style="font-size:12px;color:#94a3b8;margin-top:12px;font-family:'Kanit',sans-serif;">
-          💡 คลิกที่สัปดาห์เพื่อดูแผนทั้งหมด &nbsp;|&nbsp; ← → เพื่อเลื่อนสัปดาห์
-        </p>
-      </div>
-
-      {{-- ══════════════════════════════════════════════════════════════════════
-           VIEW 3: TABLE (existing plan table, enhanced)
-           ══════════════════════════════════════════════════════════════════════ --}}
-      <div class="planning-view" data-view="table" hidden>
-
-        {{-- Filter bar --}}
-        <div class="plan-filter-bar">
+        {{-- Unified Search & Filter bar --}}
+        <div class="plan-filter-bar unified-filter-bar">
+          <input type="text" id="article-search" placeholder="ค้นหาหัวข้อบทความ, slug หรือแผนงาน..." class="admin-input" style="flex:1;min-width:210px;">
           <select id="table-status-filter" class="plan-filter-select">
             <option value="">ทุกสถานะ</option>
-            <option value="todo">⭕ วางแผน</option>
-            <option value="in_progress">📝 กำลังทำ</option>
-            <option value="done">✅ เสร็จ</option>
-            <option value="blocked">🔴 ติดขัด</option>
-            <option value="cancelled">❌ ยกเลิก</option>
+            <option value="has_article">มีบทความแล้วทั้งหมด</option>
+            <option value="published">Published (เผยแพร่แล้ว)</option>
+            <option value="scheduled">รอเผยแพร่</option>
+            <option value="draft">Draft (แบบร่าง)</option>
+            <option value="todo">ยังไม่มีบทความ</option>
+            <option value="overdue">เลยกำหนด</option>
           </select>
           <select id="table-type-filter" class="plan-filter-select">
             <option value="">ทุกประเภท</option>
@@ -1163,95 +1591,56 @@
             <option value="วันมู">วันมู</option>
             <option value="บทวิเคราะห์">บทวิเคราะห์</option>
             <option value="กระแสวันนี้">กระแสวันนี้</option>
+            <option value="บทความนอกแผน">บทความนอกแผน</option>
           </select>
-
-          {{-- Table-view year/month form (fallback for full list) --}}
-          <form action="{{ route('admin.articles') }}" method="GET" style="display:flex;align-items:center;gap:6px;margin-left:auto;">
-            <select name="plan_year" class="plan-filter-select" style="color:#7c3aed;font-weight:700;" onchange="this.form.submit()">
-              @foreach($planYearOptions as $yr => $label)
-                <option value="{{ $yr }}" {{ $planYear === $yr ? 'selected' : '' }}>{{ $label }}</option>
-              @endforeach
-            </select>
-            <select id="plan-month-filter" name="month_plan" class="plan-filter-select" onchange="this.form.submit()">
-              <option value="">ทุกเดือน</option>
-              @foreach($groupedPlans->keys() as $monthName)
-                <option value="{{ $monthName }}" {{ request('month_plan') === $monthName ? 'selected' : '' }}>{{ $monthName }}</option>
-              @endforeach
-            </select>
-            <a href="{{ route('admin.articles', ['plan_year' => now()->year, 'month_plan' => $currentMonthName]) }}"
-               style="white-space:nowrap;padding:7px 12px;border-radius:10px;font-size:13px;font-weight:700;text-decoration:none;border:1px solid #e2e8f0;
-                      background:{{ ($planYear === now()->year && request('month_plan') === $currentMonthName) ? '#7c3aed' : '#f1f5f9' }};
-                      color:{{ ($planYear === now()->year && request('month_plan') === $currentMonthName) ? '#fff' : '#475569' }};">
-              เดือนนี้
-            </a>
-          </form>
+          <div class="admin-muted article-admin-toolbar__count" style="font-size:13px;font-weight:600;white-space:nowrap;margin-left:auto;">
+            ทั้งหมด {{ number_format(($undatedUnifiedRows ?? collect())->count() + ($unifiedMonthGroups ?? collect())->sum(fn($g) => $g->count())) }} รายการ
+          </div>
         </div>
 
         <div class="plan-table-wrap">
-          <table class="plan-table">
+          <table class="plan-table unified-article-table" id="unified-articles-table">
             <thead>
               <tr>
-                <th style="width:120px;">เดือน</th>
-                <th style="width:130px;">วันที่ / เวลา</th>
-                <th style="width:100px;">ประเภท</th>
-                <th>หัวข้อ</th>
-                <th style="width:100px;">สถานะ</th>
-                @if($isManager)
-                  <th style="width:80px;">จัดการ</th>
-                @endif
+                <th style="width:148px;">วันที่ / สถานะ</th>
+                <th style="width:116px;">รูปหน้าปก</th>
+                <th>หัวข้อและบทความ</th>
+                <th class="unified-th-actions" style="width:116px;">จัดการ</th>
               </tr>
             </thead>
             <tbody>
-              @foreach($groupedPlans as $monthName => $items)
-                <tr class="month-divider" data-month-divider="{{ $monthName }}">
-                  <td colspan="{{ $isManager ? 6 : 5 }}">{{ $monthName }}</td>
+              @if(isset($undatedUnifiedRows) && $undatedUnifiedRows->isNotEmpty())
+                <tr class="month-divider month-divider--undated" data-month-divider="ยังไม่กำหนดวันเผยแพร่">
+                  <td colspan="4">ยังไม่กำหนดวันเผยแพร่ ({{ $undatedUnifiedRows->count() }} รายการ)</td>
                 </tr>
-                @foreach($items as $item)
-                  @php
-                    $isDone = $checkItemDone($item);
-                    $itemStatus = $item->status ?? ($isDone ? 'done' : 'todo');
-                    $isOverdue = !$isDone && \Carbon\Carbon::parse($item->publish_date)->isPast() && !in_array($itemStatus, ['done','cancelled']);
-                    $displayStatus = $isOverdue ? 'overdue' : $itemStatus;
-                    $statusLabels = ['todo'=>'⭕ วางแผน','in_progress'=>'📝 กำลังทำ','done'=>'✅ เสร็จ','blocked'=>'🔴 ติดขัด','cancelled'=>'❌ ยกเลิก','overdue'=>'⚠️ เลยกำหนด'];
-                  @endphp
-                  <tr class="{{ $isDone ? 'plan-row--checked' : ($item->type === 'หวย' ? 'plan-row--lottery' : '') }} plan-item-row plan-row--status-{{ $displayStatus }}"
-                      data-month="{{ $monthName }}"
-                      data-status="{{ $itemStatus }}"
-                      data-type="{{ $item->type }}">
-                    <td>{{ $monthName }}</td>
-                    <td style="font-weight:700;">
-                      @if($isDone) <span class="check-icon">✅</span>
-                      @elseif($isOverdue) <span style="color:#b91c1c;margin-right:4px;">⚠️</span>
-                      @elseif($item->type === 'หวย') <span style="color:#EAB308;margin-right:4px;font-weight:900;">!</span>
-                      @endif
-                      {{ \Carbon\Carbon::parse($item->publish_date)->format('j') }} | {{ $item->publish_time }}
-                    </td>
-                    <td><span class="type-pill type-pill--{{ strtolower($item->type) }}">{{ $item->type }}</span></td>
-                    <td>{{ $item->topic }}</td>
-                    <td>
-                      <span class="plan-status-cell plan-status-cell--{{ $displayStatus }}">
-                        {{ $statusLabels[$displayStatus] ?? $displayStatus }}
-                      </span>
-                    </td>
-                    @if($isManager)
-                      <td>
-                        <div style="display:flex;gap:8px;">
-                          <button type="button" class="plan-action-btn" onclick="openEditPlanModal({{ $item->toJson() }})" title="แก้ไข">
-                            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" style="width:16px;height:16px;"><path stroke-linecap="round" stroke-linejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931zm0 0L19.5 7.125M18 14v4.75A2.25 2.25 0 0115.75 21H5.25A2.25 2.25 0 013 18.75V8.25A2.25 2.25 0 015.25 6H10" /></svg>
-                          </button>
-                          <form action="{{ route('admin.article-plans.destroy', $item) }}" method="POST" onsubmit="return confirm('ยืนยันการลบแผนงานนี้?')">
-                            @csrf
-                            @method('DELETE')
-                            <button type="submit" class="plan-action-btn plan-action-btn--delete" title="ลบ">
-                              <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" style="width:16px;height:16px;"><path stroke-linecap="round" stroke-linejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5a3.375 3.375 0 00-3.375 3.375V6.75m7.5 0H9" /></svg>
-                            </button>
-                          </form>
-                        </div>
-                      </td>
-                    @endif
-                  </tr>
+                @foreach($undatedUnifiedRows as $row)
+                  @include('admin.partials.unified-article-row', [
+                      'row' => $row,
+                      'lotteryResultsBySlug' => $lotteryResultsBySlug ?? [],
+                  ])
                 @endforeach
-              @endforeach
+              @endif
+
+              @forelse(($unifiedMonthGroups ?? collect()) as $monthName => $rows)
+                <tr class="month-divider" data-month-divider="{{ $monthName }}">
+                  <td colspan="4">{{ $monthName }} {{ $planYear + 543 }}</td>
+                </tr>
+                @foreach($rows as $row)
+                  @include('admin.partials.unified-article-row', [
+                      'row' => $row,
+                      'lotteryResultsBySlug' => $lotteryResultsBySlug ?? [],
+                  ])
+                @endforeach
+              @empty
+                @if(!isset($undatedUnifiedRows) || $undatedUnifiedRows->isEmpty())
+                  <tr>
+                    <td colspan="4" class="admin-muted" style="text-align:center;padding:40px;">ไม่พบรายการแผนงานหรือบทความในปีที่เลือก</td>
+                  </tr>
+                @endif
+              @endforelse
+              <tr id="articles-empty-row" style="display:none;">
+                <td colspan="4" class="admin-muted" style="text-align:center;padding:40px;">ไม่พบผลลัพธ์ตามเงื่อนไขที่ค้นหา</td>
+              </tr>
             </tbody>
           </table>
         </div>
@@ -1283,6 +1672,7 @@
     </div>
     @endif
 
+    @if(!$tableExists || !$isManager)
     <div class="admin-card article-admin-card">
       <div class="article-admin-toolbar" style="padding: 20px; border-bottom: 1px solid #e2e8f0; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
         <form action="{{ route('admin.articles') }}" method="GET" style="display: flex; gap: 8px; align-items: center; flex: 1; flex-wrap: wrap;">
@@ -1309,11 +1699,14 @@
               $publishStatusLabel = 'Draft';
               $publishStatusClass = 'admin-status-pill--hold';
               $publishStatusStyle = '';
-              if ($article->is_published) {
-                  $isScheduled = $article->published_at && $article->published_at->gt(now('Asia/Bangkok'));
-                  $publishStatusLabel = $isScheduled ? 'ตั้งเวลาเผยแพร่' : 'Published';
-                  $publishStatusClass = $isScheduled ? 'admin-status-pill--hold' : 'admin-status-pill--active';
-                  $publishStatusStyle = $isScheduled ? 'background: #eef6ff; color: #2563eb; border-color: #bfdbfe;' : '';
+              $hasFuturePublishDate = $article->published_at && $article->published_at->gt(now('Asia/Bangkok'));
+              if ($article->is_published && !$hasFuturePublishDate) {
+                  $publishStatusLabel = 'Published';
+                  $publishStatusClass = 'admin-status-pill--active';
+              } elseif ($hasFuturePublishDate && ($article->is_published || $article->is_auto_post)) {
+                  $publishStatusLabel = 'รอเผยแพร่';
+                  $publishStatusClass = 'admin-status-pill--hold';
+                  $publishStatusStyle = 'background: #eef6ff; color: #2563eb; border-color: #bfdbfe;';
               }
               if ($isLotteryArticle) {
                   $slugKey = strtolower(trim((string) $article->slug));
@@ -1322,18 +1715,11 @@
                       : \App\Models\LotteryResult::findForSlug($slugKey, false);
                   $lotteryIsComplete = $lotteryResult ? (bool) $lotteryResult->is_complete : false;
               }
-            @endphp
-            @php
               $thaiMonthsFull = [
                   1 => 'มกราคม', 2 => 'กุมภาพันธ์', 3 => 'มีนาคม', 4 => 'เมษายน',
                   5 => 'พฤษภาคม', 6 => 'มิถุนายน', 7 => 'กรกฎาคม', 8 => 'สิงหาคม',
                   9 => 'กันยายน', 10 => 'ตุลาคม', 11 => 'พฤศจิกายน', 12 => 'ธันวาคม'
               ];
-              $rowMonthYear = '';
-              if ($article->published_at) {
-                  $dt = $article->published_at->timezone('Asia/Bangkok');
-                  $rowMonthYear = $thaiMonthsFull[(int)$dt->format('n')] . ' ' . (($dt->format('Y') + 543) % 100);
-              }
             @endphp
             <tr class="article-row" data-title="{{ strtolower($article->title) }}" data-slug="{{ strtolower($article->slug) }}" data-month="{{ $article->published_at ? $thaiMonthsFull[(int)$article->published_at->timezone('Asia/Bangkok')->format('n')] : '' }}" data-year="{{ $article->published_at ? $article->published_at->timezone('Asia/Bangkok')->format('Y') : '' }}">
               <td data-label="รูปหน้าปก">
@@ -1353,24 +1739,27 @@
                   @if($thumbUrl)
                     <img src="{{ $thumbUrl }}" alt="{{ $article->title }}">
                   @else
-                    <span class="article-cover-thumb__empty">🖼️</span>
+                    <span class="article-cover-thumb__empty" title="ยังไม่มีรูปหน้าปก">
+                      <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.6" stroke="currentColor" style="width:20px;height:20px;color:#94a3b8;"><path stroke-linecap="round" stroke-linejoin="round" d="M2.25 15.75l5.159-5.159a2.25 2.25 0 013.182 0l5.159 5.159m-1.5-1.5l1.409-1.409a2.25 2.25 0 013.182 0l2.909 2.909m-18 3.75h16.5a1.5 1.5 0 001.5-1.5V6a1.5 1.5 0 00-1.5-1.5H3.75A1.5 1.5 0 002.25 6v12a1.5 1.5 0 001.5 1.5zm10.5-11.25h.008v.008h-.008V8.25zm.375 0a.375.375 0 11-.75 0 .375.375 0 01.75 0z" /></svg>
+                    </span>
                   @endif
                 </div>
               </td>
               <td data-label="หัวข้อ">
-                <div style="font-weight: 600; color: #1e293b; margin-bottom: 4px;">{{ $article->title }}</div>
+                <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 4px;">
+                  <span style="display: inline-flex; align-items: center; padding: 2px 9px; border-radius: 999px; font-size: 11px; font-weight: 700; border: 1px solid {{ $article->isMultiCard() ? '#d8a34a' : '#cbd5e1' }}; background: {{ $article->isMultiCard() ? '#1d1816' : '#f8fafc' }}; color: {{ $article->isMultiCard() ? '#f4d38b' : '#475569' }};">{{ $article->layoutBadgeLabel() }}</span>
+                  <span style="font-weight: 600; color: #1e293b;">{{ $article->title }}</span>
+                </div>
                 <div class="admin-muted" style="font-size: 12px;">{{ $article->slug }}</div>
                 <div class="article-mobile-excerpt" style="display: none;">{{ $article->excerpt ?: \Illuminate\Support\Str::limit(strip_tags($article->sanitizedContent()), 120) }}</div>
               </td>
               <td data-label="สถานะ">
                 <span class="admin-status-pill {{ $publishStatusClass }}" @if($publishStatusStyle) style="{{ $publishStatusStyle }}" @endif>{{ $publishStatusLabel }}</span>
-                
                 @if($isLotteryArticle && !$lotteryIsComplete)
                   <div style="margin-top: 4px;">
-                    <span class="admin-status-pill admin-status-pill--hold" style="font-size: 10px; background: #fff7ed; color: #c2410c; border-color: #fdba74;">⏳ รอผลครบ 100%</span>
+                    <span class="admin-status-pill admin-status-pill--hold" style="font-size: 10px; background: #fff7ed; color: #c2410c; border-color: #fdba74;">รอผลครบ 100%</span>
                   </div>
                 @endif
-
                 <div class="admin-muted" style="font-size: 12px; margin-top: 6px;">
                   {{ $article->published_at ? $article->published_at->timezone('Asia/Bangkok')->format('d/m/Y H:i') : '-' }}
                 </div>
@@ -1383,85 +1772,12 @@
                   @endif
                   <span class="article-mobile-meta__date">{{ $article->published_at ? $article->published_at->timezone('Asia/Bangkok')->format('d M Y | H:i') : '-' }}</span>
                 </div>
-                <div class="admin-action-group">
-                  @php
-                    $isPreview = !$article->is_published || ($article->published_at && $article->published_at->gt(now('Asia/Bangkok')));
-                    $viewUrl = $isPreview 
-                        ? URL::temporarySignedRoute('articles.signed-preview', now()->addHours(24), ['article' => $article])
-                        : route('articles.show', $article->slug);
-                  @endphp
-                  <a href="{{ $viewUrl }}" target="_blank" class="admin-button admin-button--muted admin-button--compact article-action-preview" title="{{ $isPreview ? 'ดูตัวอย่าง' : 'ดูบนเว็บไซต์' }}" aria-label="ดูตัวอย่าง">
-                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M2.036 12.322a1.012 1.012 0 010-.644C3.399 8.049 7.31 5 12 5s8.601 3.049 9.964 6.678c.07.234.07.468 0 .702-1.364 3.629-5.275 6.678-9.964 6.678s-8.601-3.049-9.964-6.678z" /><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /></svg>
-                    ดู
-                  </a>
-                  <a href="{{ route('admin.articles.edit', $article) }}" class="admin-button admin-button--muted admin-button--compact article-action-edit" title="แก้ไข" aria-label="แก้ไข">
-                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931zm0 0L19.5 7.125M18 14v4.75A2.25 2.25 0 0115.75 21H5.25A2.25 2.25 0 013 18.75V8.25A2.25 2.25 0 015.25 6H10" /></svg>
-                    แก้ไข
-                  </a>
-                  @if(session('admin_user_role') === \App\Models\User::ROLE_MANAGER)
-                    <form action="{{ route('admin.articles.delete', $article) }}" method="POST" style="display: inline;" onsubmit="return confirm('ยืนยันลบบทความนี้? การลบจะลบไฟล์รูปและคอมเมนต์ที่เกี่ยวข้องด้วย')">
-                      @csrf
-                      @method('DELETE')
-                      <button
-                        type="submit"
-                        class="admin-button admin-button--compact article-action-delete"
-                        style="background: #dc2626; color: #fff; border-color: #dc2626;"
-                        title="ลบบทความ"
-                        aria-label="ลบบทความ"
-                      >
-                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0" /></svg>
-                        ลบ
-                      </button>
-                    </form>
-                  @endif
-                  @if($article->is_published)
-                    <details class="article-share-dropdown" style="position: relative;">
-                      <summary class="admin-button admin-button--compact article-action-share" style="background: #1877F2; color: #fff; border-color: #1877F2; list-style: none; cursor: pointer;">
-                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M7.217 10.907a2.25 2.25 0 100-3.182 2.25 2.25 0 000 3.182zM16.783 6.182a2.25 2.25 0 100-3.182 2.25 2.25 0 000 3.182zM7.217 17.818a2.25 2.25 0 100-3.182 2.25 2.25 0 000 3.182zM8.59 9.59l6.82-3.18M8.59 14.41l6.82 3.18" /></svg>
-                        <span>แชร์</span>
-                      </summary>
-                      <div style="position: absolute; right: 0; top: calc(100% + 6px); background: #fff; border: 1px solid #e2e8f0; border-radius: 10px; min-width: 180px; z-index: 30; box-shadow: 0 10px 24px rgba(15,23,42,.15); padding: 6px; color: #1e293b; font-size: 14px;">
-                        @if($isLotteryArticle)
-                          <form id="share-social-form-{{ $article->id }}" action="{{ route('admin.articles.share-social', $article) }}" method="POST" style="margin:0;">
-                            @csrf
-                            <input type="hidden" name="manual_image_url" id="share-social-image-{{ $article->id }}">
-                            <input type="hidden" name="confirmation" value="">
-                            <button type="button" id="btn-share-social-{{ $article->id }}" data-article-title="{{ $article->title }}" onclick="renderAndShareSocial(this, '{{ $article->id }}', '{{ $article->cover_image_square_path }}', '{{ $article->cover_image_landscape_path }}', '{{ route('admin.articles.upload-rendered-image', $article) }}', '{{ route('admin.articles.report-render-error', $article) }}', {{ $lotteryIsComplete ? 1 : 0 }})" style="width:100%; border:none; background:#fff; color:#1e293b; font-size:14px; font-weight:600; text-align:left; padding:8px 10px; border-radius:8px; cursor:pointer;">Facebook Page</button>
-                          </form>
-                        @else
-                          <form action="{{ route('admin.articles.share-social', $article) }}" method="POST" style="margin:0;" data-confirm-channel="Facebook Page" data-confirm-title="{{ $article->title }}" data-confirm-warning="บทความนี้จะถูกโพสต์สาธารณะไปยัง Facebook Page ทันที" onsubmit="return handleShareConfirmSubmit(event, this)">
-                            @csrf
-                            <input type="hidden" name="manual_image_url" value="{{ $article->cover_image_landscape_path ?: ($article->cover_image_path ?: $article->cover_image_square_path) }}">
-                            <input type="hidden" name="confirmation" value="">
-                            <button type="submit" style="width:100%; border:none; background:#fff; color:#1e293b; font-size:14px; font-weight:600; text-align:left; padding:8px 10px; border-radius:8px; cursor:pointer;">Facebook Page</button>
-                          </form>
-                        @endif
-                        @php
-                          $lineShareTestMode = (bool) config('services.line.test_mode', false)
-                              && trim((string) config('services.line.admin_user_id', '')) !== '';
-                          $lineGroupConfirmMessage = $lineShareTestMode
-                              ? "⚠️ ขณะนี้เปิดโหมดทดสอบอยู่\nข้อความจะส่งผ่าน LINE OA เข้าแชทส่วนตัวของคุณคนเดียว (เห็นคนเดียว ไม่ใช่ Broadcast และยังไม่ส่งเข้ากลุ่ม)\n\nยืนยันส่งทดสอบบทความนี้?"
-                              : 'ยืนยันส่งบทความนี้เข้ากลุ่ม LINE?';
-                        @endphp
-                        <form action="{{ route('admin.articles.share-line', $article) }}" method="POST" style="margin:0;" data-confirm-message="{{ $lineGroupConfirmMessage }}" onsubmit="return confirm(this.dataset.confirmMessage)">
-                          @csrf
-                          <input type="hidden" name="manual_image_url" value="{{ $article->cover_image_square_path ? \Illuminate\Support\Facades\Storage::disk('public')->url($article->cover_image_square_path) : ($article->cover_image_path ? \Illuminate\Support\Facades\Storage::disk('public')->url($article->cover_image_path) : '') }}">
-                          <button type="submit" style="width:100%; border:none; background:#fff; color:#1e293b; font-size:14px; font-weight:600; text-align:left; padding:8px 10px; border-radius:8px; cursor:pointer;">Line (group)</button>
-                        </form>
-                        @if($article->is_line_broadcasted)
-                          <button type="button" disabled style="width:100%; border:none; background:#f1f5f9; color:#94a3b8; text-align:left; padding:8px 10px; border-radius:8px; cursor:not-allowed;" title="บทความนี้ถูก Broadcast ไปแล้ว">📢 Broadcast แล้ว</button>
-                        @else
-                          <button type="button" disabled aria-disabled="true" style="width:100%; border:none; background:#f1f5f9; color:#94a3b8; text-align:left; padding:8px 10px; border-radius:8px; cursor:not-allowed; font-weight:600;" title="ปิดใช้งานชั่วคราว">📢 Broadcast (ผู้ติดตามทั้งหมด)</button>
-                        @endif
-                      </div>
-                    </details>
-                  @else
-                    <button type="button" class="admin-button admin-button--compact article-action-share is-disabled" style="background: #f1f5f9; color: #94a3b8; border-color: #e2e8f0; cursor: not-allowed;" title="กรุณาเผยแพร่บทความก่อนจึงจะแชร์ได้" disabled>
-                      <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M7.217 10.907a2.25 2.25 0 100-3.182 2.25 2.25 0 000 3.182zM16.783 6.182a2.25 2.25 0 100-3.182 2.25 2.25 0 000 3.182zM7.217 17.818a2.25 2.25 0 100-3.182 2.25 2.25 0 000 3.182zM8.59 9.59l6.82-3.18M8.59 14.41l6.82 3.18" /></svg>
-                      <span>แชร์</span>
-                    </button>
-                  @endif
-                </div>
+                @include('admin.partials.article-actions', [
+                    'article' => $article,
+                    'isLotteryArticle' => $isLotteryArticle,
+                    'lotteryIsComplete' => $lotteryIsComplete,
+                    'linkedPlan' => null,
+                ])
               </td>
             </tr>
           @empty
@@ -1505,6 +1821,7 @@
         @endif
       </nav>
     @endif
+    @endif
 
     <div class="article-bottom-actions">
       @if(in_array(session('admin_user_role'), [\App\Models\User::ROLE_ADMIN, \App\Models\User::ROLE_MANAGER]))
@@ -1527,65 +1844,16 @@
       document.addEventListener('DOMContentLoaded', function() {
         const monthFilter = document.getElementById('unified-month-filter');
         const yearFilter = document.getElementById('unified-year-filter');
-        const searchInput = document.getElementById('article-search');
-        const articleRows = document.querySelectorAll('.article-row');
-        const planRows = document.querySelectorAll('.plan-item-row');
-        const dividers = document.querySelectorAll('.month-divider');
-        const emptyRow = document.getElementById('articles-empty-row');
-        const countDisplay = document.querySelector('.article-admin-toolbar__count');
-
-        function applyFilters() {
-          const selectedMonth = monthFilter ? monthFilter.value : '';
-          const selectedYear = yearFilter ? yearFilter.value : '';
-          const searchQuery = searchInput ? searchInput.value.toLowerCase().trim() : '';
-          
-          // 1. Filter Main Articles Table
-          let visibleArticleCount = 0;
-          articleRows.forEach(row => {
-            const title = row.getAttribute('data-title') || '';
-            const slug = row.getAttribute('data-slug') || '';
-            const rowMonth = row.getAttribute('data-month') || '';
-            const rowYear = row.getAttribute('data-year') || '';
-
-            const searchMatch = !searchQuery || title.includes(searchQuery) || slug.includes(searchQuery);
-            const monthMatch = !selectedMonth || rowMonth === selectedMonth;
-            const yearMatch = !selectedYear || !rowYear || rowYear === selectedYear;
-
-            if (searchMatch && monthMatch && yearMatch) {
-              row.style.display = '';
-              visibleArticleCount++;
-            } else {
-              row.style.display = 'none';
-            }
-          });
-
-          if (emptyRow) {
-            emptyRow.style.display = (visibleArticleCount === 0 && articleRows.length > 0) ? "" : "none";
-          }
-          
-          if (countDisplay) {
-            countDisplay.innerText = `แสดง ${visibleArticleCount} จากทั้งหมด ${articleRows.length} รายการ`;
-          }
-
-          // 2. Filter Roadmap Table
-          if (!selectedMonth) {
-            planRows.forEach(row => row.style.display = '');
-            dividers.forEach(div => div.style.display = '');
-          } else {
-            planRows.forEach(row => {
-              row.style.display = row.getAttribute('data-month') === selectedMonth ? '' : 'none';
-            });
-            dividers.forEach(div => {
-              div.style.display = div.getAttribute('data-month-divider') === selectedMonth ? '' : 'none';
-            });
-          }
-        }
 
         if (yearFilter) {
           yearFilter.addEventListener('change', function() {
             const url = new URL(window.location.href);
             url.searchParams.set('plan_year', yearFilter.value);
-            url.searchParams.set('month_plan', monthFilter ? monthFilter.value : '');
+            if (monthFilter && monthFilter.value) {
+              url.searchParams.set('month_plan', monthFilter.value);
+            } else {
+              url.searchParams.delete('month_plan');
+            }
             window.location.href = url.toString();
           });
         }
@@ -1595,14 +1863,83 @@
             if (yearFilter) {
               url.searchParams.set('plan_year', yearFilter.value);
             }
-            url.searchParams.set('month_plan', monthFilter.value);
+            if (monthFilter.value) {
+              url.searchParams.set('month_plan', monthFilter.value);
+            } else {
+              url.searchParams.delete('month_plan');
+            }
             window.location.href = url.toString();
           });
         }
-        if (searchInput) searchInput.addEventListener('input', applyFilters);
-        
-        // Initial filter on load
-        applyFilters();
+
+        // Fallback search for non-manager table (when unified table is not rendered)
+        if (!document.getElementById('unified-articles-table')) {
+          const searchInput = document.getElementById('article-search');
+          const articleRows = document.querySelectorAll('.article-row');
+          const emptyRow = document.getElementById('articles-empty-row');
+          const countDisplay = document.querySelector('.article-admin-toolbar__count');
+
+          function applyFallbackFilter() {
+            const searchQuery = searchInput ? searchInput.value.toLowerCase().trim() : '';
+            let visibleCount = 0;
+            articleRows.forEach(row => {
+              const title = row.getAttribute('data-title') || '';
+              const slug = row.getAttribute('data-slug') || '';
+              const match = !searchQuery || title.includes(searchQuery) || slug.includes(searchQuery);
+              row.style.display = match ? '' : 'none';
+              if (match) visibleCount++;
+            });
+            if (emptyRow) {
+              emptyRow.style.display = (visibleCount === 0 && articleRows.length > 0) ? '' : 'none';
+            }
+            if (countDisplay) {
+              countDisplay.innerText = `แสดง ${visibleCount} จากทั้งหมด ${articleRows.length} รายการ`;
+            }
+          }
+
+          if (searchInput) searchInput.addEventListener('input', applyFallbackFilter);
+          applyFallbackFilter();
+        }
+
+        // Row action dropdowns: single-open, click-outside close, Esc close, smart flip upward near bottom
+        const dropdowns = document.querySelectorAll('.row-action-dropdown');
+        dropdowns.forEach(dd => {
+          dd.addEventListener('toggle', function() {
+            if (!dd.open) {
+              dd.classList.remove('is-dropup');
+              return;
+            }
+            dropdowns.forEach(other => {
+              if (other !== dd && other.open) {
+                other.removeAttribute('open');
+                other.classList.remove('is-dropup');
+              }
+            });
+            const rect = dd.getBoundingClientRect();
+            const spaceBelow = window.innerHeight - rect.bottom;
+            dd.classList.toggle('is-dropup', spaceBelow < 300 && rect.top > 300);
+          });
+        });
+
+        document.addEventListener('click', function(e) {
+          dropdowns.forEach(dd => {
+            if (dd.open && !dd.contains(e.target)) {
+              dd.removeAttribute('open');
+              dd.classList.remove('is-dropup');
+            }
+          });
+        });
+
+        document.addEventListener('keydown', function(e) {
+          if (e.key === 'Escape') {
+            dropdowns.forEach(dd => {
+              if (dd.open) {
+                dd.removeAttribute('open');
+                dd.classList.remove('is-dropup');
+              }
+            });
+          }
+        });
       });
     </script>
 

@@ -243,6 +243,45 @@ $moveTmpImagesToPermanent = function (string $content, string $articleSlug, int 
     }, $content);
 };
 
+$prepareCardSectionsForStorage = function (?array $rawSections, string $permDir, array $previousImagePaths = [], array $protectedImagePaths = []): array {
+    $normalized = Article::normalizeCardSections($rawSections) ?? [];
+    $disk = Storage::disk('public');
+
+    if (! $disk->exists($permDir)) {
+        $disk->makeDirectory($permDir);
+    }
+
+    $keptImagePaths = [];
+
+    foreach ($normalized as $index => $section) {
+        $imagePath = trim((string) ($section['image_path'] ?? ''));
+        if ($imagePath !== '' && $disk->exists($imagePath)) {
+            if (str_contains($imagePath, 'articles/tmp/')) {
+                $newCardPath = $permDir . '/card_' . ($index + 1) . '_' . basename($imagePath);
+                $disk->copy($imagePath, $newCardPath);
+                $imagePath = $newCardPath;
+            }
+            $normalized[$index]['image_path'] = $imagePath;
+            $keptImagePaths[] = $imagePath;
+        } elseif ($imagePath !== '' && ! str_contains($imagePath, 'articles/tmp/')) {
+            // Preserve existing relative path reference if file lives outside fake disk during metadata-only edits
+            $normalized[$index]['image_path'] = $imagePath;
+            $keptImagePaths[] = $imagePath;
+        } else {
+            $normalized[$index]['image_path'] = '';
+        }
+    }
+
+    $protectedLookup = array_flip(array_filter(array_merge($keptImagePaths, $protectedImagePaths)));
+    foreach (array_unique(array_filter($previousImagePaths)) as $oldPath) {
+        if (! isset($protectedLookup[$oldPath]) && $disk->exists($oldPath)) {
+            $disk->delete($oldPath);
+        }
+    }
+
+    return $normalized;
+};
+
 $rejectAdminLogin = function (Request $request) {
     return back()
         ->withInput($request->except('password'))
@@ -759,6 +798,9 @@ Route::redirect('/underconsturter', '/under-construction');
 Route::get('/numbers', [PublicController::class, 'numbers'])->name('numbers.index');
 
 Route::get('/articles', [PublicController::class, 'articles'])->name('articles.index');
+
+Route::get('/articles/preview/love-number-pairs', [PublicController::class, 'previewLoveNumberPairs'])
+    ->name('articles.preview.love-number-pairs');
 
 Route::get('/articles/preview/{article}', function (Request $request, Article $article) use ($resolveLotteryResultForArticle) {
     if (! $request->hasValidSignature()) {
@@ -1423,6 +1465,7 @@ Route::prefix('admin')->name('admin.')->group(function () use (
     $ensurePublicStorageLink,
     $decodeBase64Image,
     $moveTmpImagesToPermanent,
+    $prepareCardSectionsForStorage,
     $resolveTestDiscovery
 ) {
     Route::get('/mobile-handoff/{token}', function (Request $request, string $token) {
@@ -3715,37 +3758,176 @@ Route::prefix('admin')->name('admin.')->group(function () use (
             return $redirect;
         }
 
-        $query = Article::query();
-        
-        $selectedMonthPlan = $request->query('month_plan');
-        if ($selectedMonthPlan) {
-            $thaiMonthsReverse = [
-                'มกราคม' => 1, 'กุมภาพันธ์' => 2, 'มีนาคม' => 3, 'เมษายน' => 4,
-                'พฤษภาคม' => 5, 'มิถุนายน' => 6, 'กรกฎาคม' => 7, 'สิงหาคม' => 8,
-                'กันยายน' => 9, 'ตุลาคม' => 10, 'พฤศจิกายน' => 11, 'ธันวาคม' => 12
-            ];
+        $thaiMonths = [
+            1 => 'มกราคม', 2 => 'กุมภาพันธ์', 3 => 'มีนาคม', 4 => 'เมษายน',
+            5 => 'พฤษภาคม', 6 => 'มิถุนายน', 7 => 'กรกฎาคม', 8 => 'สิงหาคม',
+            9 => 'กันยายน', 10 => 'ตุลาคม', 11 => 'พฤศจิกายน', 12 => 'ธันวาคม',
+        ];
+        $thaiMonthsReverse = array_flip($thaiMonths);
 
-            $parts = explode(' ', trim($selectedMonthPlan));
-            if (count($parts) === 2) {
-                $monthName = $parts[0];
-                $yearShort = (int) $parts[1];
-                
-                if (isset($thaiMonthsReverse[$monthName])) {
-                    $monthNum = $thaiMonthsReverse[$monthName];
-                    $yearFull = 2000 + $yearShort - 43; 
-                    
-                    $query->whereMonth('published_at', $monthNum)
-                          ->whereYear('published_at', $yearFull);
-                }
+        $planYear = (int) $request->input('plan_year', now()->year);
+        $planYear = max(2026, min(2037, $planYear));
+
+        $query = Article::query();
+
+        $selectedMonthPlan = trim((string) $request->query('month_plan', ''));
+        $selectedMonthNum = null;
+        if ($selectedMonthPlan !== '') {
+            $parts = explode(' ', $selectedMonthPlan);
+            if (count($parts) === 2 && isset($thaiMonthsReverse[$parts[0]])) {
+                $selectedMonthNum = $thaiMonthsReverse[$parts[0]];
+                $yearFull = 2000 + (int) $parts[1] - 43;
+                $query->whereMonth('published_at', $selectedMonthNum)
+                      ->whereYear('published_at', $yearFull);
+            } elseif (isset($thaiMonthsReverse[$selectedMonthPlan])) {
+                $selectedMonthNum = $thaiMonthsReverse[$selectedMonthPlan];
+                $query->whereMonth('published_at', $selectedMonthNum)
+                      ->whereYear('published_at', $planYear);
             }
         }
 
         $articles = $query->latest('created_at')->paginate(10)->withQueryString();
 
-        // Preload LotteryResult records for lottery articles on the current page to avoid N+1 queries.
+        $articlePlans = collect();
+        $tableExists = \Illuminate\Support\Facades\Schema::hasTable('article_plans');
+        if ($tableExists) {
+            $articlePlans = \App\Models\ArticlePlan::query()
+                ->whereYear('publish_date', $planYear)
+                ->orderBy('publish_date')
+                ->orderBy('publish_time')
+                ->get();
+        }
+
+        $yearArticles = Article::query()
+            ->whereYear('published_at', $planYear)
+            ->orderBy('published_at')
+            ->get();
+
+        $undatedArticles = Article::query()
+            ->whereNull('published_at')
+            ->latest('created_at')
+            ->get();
+
+        $linkedArticleIds = $articlePlans->pluck('article_id')->filter()->unique()->values();
+        $articlesById = $yearArticles
+            ->concat($undatedArticles)
+            ->keyBy('id');
+
+        $missingLinkedIds = $linkedArticleIds->diff($articlesById->keys());
+        if ($missingLinkedIds->isNotEmpty()) {
+            foreach (Article::query()->whereIn('id', $missingLinkedIds)->get() as $extraArticle) {
+                $articlesById->put($extraArticle->id, $extraArticle);
+            }
+        }
+
+        // Match ArticlePlan records 1-to-1 with Article records to build a unified calendar-ordered table.
+        $matchedArticleIds = [];
+        $unmatchedYearArticles = $yearArticles->keyBy('id');
+        $unifiedByMonthNum = [];
+
+        foreach ($articlePlans as $plan) {
+            $matchedArticle = null;
+
+            // Priority 1: explicit article_id link
+            if ($plan->article_id && $articlesById->has($plan->article_id) && ! isset($matchedArticleIds[$plan->article_id])) {
+                $matchedArticle = $articlesById->get($plan->article_id);
+            }
+
+            // Priority 2: lottery plan matched by expected lottery slug
+            if (! $matchedArticle && ($plan->is_lottery || $plan->type === 'หวย')) {
+                $expectedSlug = LotteryResult::slugForDate($plan->publish_date);
+                $matchedArticle = $unmatchedYearArticles->first(
+                    fn (Article $a) => Str::lower(trim((string) $a->slug)) === $expectedSlug
+                );
+            }
+
+            // Priority 3: exact same publish date (Asia/Bangkok)
+            if (! $matchedArticle) {
+                $planDateStr = $plan->publish_date->format('Y-m-d');
+                $matchedArticle = $unmatchedYearArticles->first(
+                    fn (Article $a) => $a->published_at
+                        && $a->published_at->timezone('Asia/Bangkok')->format('Y-m-d') === $planDateStr
+                );
+            }
+
+            if ($matchedArticle) {
+                $matchedArticleIds[$matchedArticle->id] = true;
+                $unmatchedYearArticles->forget($matchedArticle->id);
+            }
+
+            $monthNum = (int) $plan->publish_date->month;
+            $displayTime = ($matchedArticle && $matchedArticle->published_at)
+                ? $matchedArticle->published_at->timezone('Asia/Bangkok')->format('H:i')
+                : ($plan->publish_time ?: '09:00');
+
+            $unifiedByMonthNum[$monthNum][] = [
+                'kind' => $matchedArticle ? 'linked' : 'plan_only',
+                'plan' => $plan,
+                'article' => $matchedArticle,
+                'month_num' => $monthNum,
+                'month_name' => $thaiMonths[$monthNum],
+                'date_day' => $plan->publish_date->format('j'),
+                'time' => $displayTime,
+                'type' => (string) ($plan->type ?: 'Evergreen'),
+                'sort_key' => $plan->publish_date->format('Y-m-d') . ' ' . $displayTime,
+            ];
+        }
+
+        // Add any remaining articles in $planYear that are not linked to a plan.
+        foreach ($unmatchedYearArticles as $standaloneArticle) {
+            $dt = $standaloneArticle->published_at->timezone('Asia/Bangkok');
+            $monthNum = (int) $dt->format('n');
+            $displayTime = $dt->format('H:i');
+            $isLottery = LotteryResult::isLotterySlug($standaloneArticle->slug);
+
+            $unifiedByMonthNum[$monthNum][] = [
+                'kind' => 'article_only',
+                'plan' => null,
+                'article' => $standaloneArticle,
+                'month_num' => $monthNum,
+                'month_name' => $thaiMonths[$monthNum],
+                'date_day' => $dt->format('j'),
+                'time' => $displayTime,
+                'type' => $isLottery ? 'หวย' : 'บทความนอกแผน',
+                'sort_key' => $dt->format('Y-m-d H:i'),
+            ];
+        }
+
+        ksort($unifiedByMonthNum);
+        $unifiedMonthGroups = collect();
+        foreach ($unifiedByMonthNum as $monthNum => $rows) {
+            usort($rows, fn (array $a, array $b) => strcmp($a['sort_key'], $b['sort_key']));
+            $unifiedMonthGroups->put($thaiMonths[$monthNum], collect($rows));
+        }
+
+        // Unmatched articles without published_at appear in their own top section.
+        $undatedUnifiedRows = $undatedArticles
+            ->reject(fn (Article $a) => isset($matchedArticleIds[$a->id]))
+            ->map(function (Article $a): array {
+                $isLottery = LotteryResult::isLotterySlug($a->slug);
+
+                return [
+                    'kind' => 'article_only',
+                    'plan' => null,
+                    'article' => $a,
+                    'month_num' => 0,
+                    'month_name' => 'ยังไม่กำหนดวันเผยแพร่',
+                    'date_day' => '-',
+                    'time' => '',
+                    'type' => $isLottery ? 'หวย' : 'บทความนอกแผน',
+                    'sort_key' => '0000-00-00 00:00',
+                ];
+            })
+            ->values();
+
+        // Preload LotteryResult records for all lottery articles shown on the page to avoid N+1 queries.
         $lotteryResultsBySlug = [];
         if (Schema::hasTable('lottery_results')) {
-            $lotterySlugsOnPage = $articles->getCollection()
+            $allVisibleArticles = $articles->getCollection()
+                ->concat($articlesById->values())
+                ->unique('id');
+
+            $lotterySlugsOnPage = $allVisibleArticles
                 ->pluck('slug')
                 ->map(fn ($slug) => Str::lower(trim((string) $slug)))
                 ->filter(fn (string $slug) => LotteryResult::isLotterySlug($slug))
@@ -3794,20 +3976,16 @@ Route::prefix('admin')->name('admin.')->group(function () use (
                 ];
             });
 
-        $planYear = (int) $request->input('plan_year', now()->year);
-        $planYear = max(2026, min(2037, $planYear));
-
-        $articlePlans = collect();
-        $tableExists = \Illuminate\Support\Facades\Schema::hasTable('article_plans');
-        if ($tableExists) {
-            $articlePlans = \App\Models\ArticlePlan::query()
-                ->whereYear('publish_date', $planYear)
-                ->orderBy('publish_date')
-                ->orderBy('publish_time')
-                ->get();
-        }
-
-        return view('admin.articles', compact('articles', 'existingArticlesInfo', 'articlePlans', 'tableExists', 'planYear', 'lotteryResultsBySlug'));
+        return view('admin.articles', compact(
+            'articles',
+            'existingArticlesInfo',
+            'articlePlans',
+            'tableExists',
+            'planYear',
+            'lotteryResultsBySlug',
+            'unifiedMonthGroups',
+            'undatedUnifiedRows'
+        ));
     })->name('articles');
 
     // Manager-only article plan management
@@ -4505,16 +4683,20 @@ Route::prefix('admin')->name('admin.')->group(function () use (
         ]);
     })->name('articles.share-social');
 
-    Route::post('/articles', function (Request $request) use ($ensureAdmin, $buildArticleSlug, $resolvePlannedArticlePublishedAt, $resolveArticleImageMeta, $sanitizeArticleContent, $articleColumnExists, $ensurePublicStorageLink, $decodeBase64Image, $moveTmpImagesToPermanent) {
+    Route::post('/articles', function (Request $request) use ($ensureAdmin, $buildArticleSlug, $resolvePlannedArticlePublishedAt, $resolveArticleImageMeta, $sanitizeArticleContent, $articleColumnExists, $ensurePublicStorageLink, $decodeBase64Image, $moveTmpImagesToPermanent, $prepareCardSectionsForStorage) {
         if ($redirect = $ensureAdmin()) {
             return $redirect;
         }
 
-        $data = $request->validate([
+        $layoutType = Article::normalizeLayoutType($request->input('layout_type', Article::LAYOUT_STANDARD));
+        $isMultiCard = $layoutType === Article::LAYOUT_MULTI_CARD;
+
+        $rules = [
+            'layout_type' => ['nullable', 'string', Rule::in(Article::layoutTypes())],
             'title' => ['required', 'string', 'max:190'],
             'slug' => ['nullable', 'string', 'max:190', 'regex:/^[a-z0-9]+(?:-[a-z0-9]+)*$/'],
             'excerpt' => ['nullable', 'string'],
-            'content' => ['required', 'string'],
+            'content' => [$isMultiCard ? 'nullable' : 'required', 'string'],
             'meta_description' => ['nullable', 'string', 'max:2000'],
             'keywords' => ['nullable', 'string'],
             'lsi_keywords' => ['nullable', 'string'],
@@ -4530,7 +4712,31 @@ Route::prefix('admin')->name('admin.')->group(function () use (
             'image_guidelines.landscape_prompt' => ['nullable', 'string'],
             'image_guidelines.square_prompt' => ['nullable', 'string'],
             'is_published' => ['nullable', 'boolean'],
-        ]);
+        ];
+
+        if ($isMultiCard) {
+            $rules['card_sections'] = ['required', 'array', 'min:1'];
+            $rules['card_sections.*.id'] = ['nullable', 'string', 'max:80'];
+            $rules['card_sections.*.pair_badge'] = ['nullable', 'string', 'max:80'];
+            $rules['card_sections.*.title'] = ['nullable', 'string', 'max:190'];
+            $rules['card_sections.*.tagline'] = ['nullable', 'string', 'max:255'];
+            $rules['card_sections.*.summary'] = ['nullable', 'string', 'max:4000'];
+            $rules['card_sections.*.highlights'] = ['nullable'];
+            $rules['card_sections.*.highlights_text'] = ['nullable', 'string', 'max:4000'];
+            $rules['card_sections.*.suitable_for'] = ['nullable', 'string', 'max:500'];
+            $rules['card_sections.*.image_path'] = ['nullable', 'string', 'max:500'];
+            $rules['card_sections.*.numbers'] = ['nullable'];
+            $rules['card_sections.*.excluded_numbers'] = ['nullable'];
+        }
+
+        $data = $request->validate($rules);
+
+        $previewNormalizedCards = $isMultiCard ? Article::normalizeCardSections($data['card_sections'] ?? null) : null;
+        if ($isMultiCard && ($previewNormalizedCards === null || $previewNormalizedCards === [])) {
+            throw ValidationException::withMessages([
+                'card_sections' => 'กรุณากรอกข้อมูลการ์ดอย่างน้อย 1 การ์ดสำหรับบทความหลายรูป',
+            ]);
+        }
 
         $slugInput = trim((string) ($data['slug'] ?? ''));
         $slug = $slugInput !== '' ? Str::slug($slugInput) : $buildArticleSlug($data['title']);
@@ -4564,10 +4770,11 @@ Route::prefix('admin')->name('admin.')->group(function () use (
         $coverImageSquarePath = null;
         $imageGuidelines = array_filter([
             'landscape_prompt' => trim((string) ($data['image_guidelines']['landscape_prompt'] ?? '')) ?: null,
-            'square_prompt' => trim((string) ($data['image_guidelines']['square_prompt'] ?? '')) ?: null,
+            'square_prompt' => $isMultiCard ? null : (trim((string) ($data['image_guidelines']['square_prompt'] ?? '')) ?: null),
         ]);
 
-        $content = $sanitizeArticleContent(trim($data['content']));
+        $content = $isMultiCard ? '' : $sanitizeArticleContent(trim((string) ($data['content'] ?? '')));
+        $storedCardSections = null;
 
         try {
             $docRoot = public_path();
@@ -4592,21 +4799,28 @@ Route::prefix('admin')->name('admin.')->group(function () use (
                 }
             }
 
-            $sqPath = trim((string) ($data['sq_path'] ?? ''));
-            if ($sqPath !== '' && $disk->exists($sqPath)) {
-                if (str_contains($sqPath, 'articles/tmp/')) {
-                    $newSqPath = $permDir . '/' . basename($sqPath);
-                    $disk->copy($sqPath, $newSqPath); // Use copy so content replacement can still find it in tmp
-                    $coverImageSquarePath = $newSqPath;
-                } else {
-                    $coverImageSquarePath = $sqPath;
+            if (! $isMultiCard) {
+                $sqPath = trim((string) ($data['sq_path'] ?? ''));
+                if ($sqPath !== '' && $disk->exists($sqPath)) {
+                    if (str_contains($sqPath, 'articles/tmp/')) {
+                        $newSqPath = $permDir . '/' . basename($sqPath);
+                        $disk->copy($sqPath, $newSqPath); // Use copy so content replacement can still find it in tmp
+                        $coverImageSquarePath = $newSqPath;
+                    } else {
+                        $coverImageSquarePath = $sqPath;
+                    }
                 }
             }
 
-            // Sync main cover_image_path: Use square as priority, then landscape
+            // Sync main cover_image_path: Use square as priority for standard, landscape for multi-card
             $coverImagePath = $coverImageSquarePath ?: $coverImageLandscapePath;
 
-            $content = $moveTmpImagesToPermanent($content, $slug, $imageDate->year);
+            if ($isMultiCard) {
+                $storedCardSections = $prepareCardSectionsForStorage($data['card_sections'] ?? null, $permDir);
+                $content = Article::buildFallbackContentFromCardSections($storedCardSections, $data['excerpt'] ?? null);
+            } else {
+                $content = $moveTmpImagesToPermanent($content, $slug, $imageDate->year);
+            }
 
             $articleData = [
                 'title' => trim($data['title']),
@@ -4619,6 +4833,14 @@ Route::prefix('admin')->name('admin.')->group(function () use (
                 'cover_image_path' => $coverImagePath,
                 'author_user_id' => is_numeric(session('admin_user_id')) ? (int) session('admin_user_id') : null,
             ];
+
+            if ($articleColumnExists('layout_type')) {
+                $articleData['layout_type'] = $layoutType;
+            }
+
+            if ($articleColumnExists('card_sections')) {
+                $articleData['card_sections'] = $isMultiCard ? $storedCardSections : null;
+            }
 
             if ($articleColumnExists('image_guidelines')) {
                 $articleData['image_guidelines'] = $imageGuidelines ?: null;
@@ -4637,7 +4859,9 @@ Route::prefix('admin')->name('admin.')->group(function () use (
                 $articleData['recommended_numbers_heading'] = $heading !== '' ? $heading : null;
             }
             if ($articleColumnExists('recommended_number_groups')) {
-                $articleData['recommended_number_groups'] = Article::normalizeRecommendedNumberGroups($data['recommended_number_groups'] ?? null);
+                $articleData['recommended_number_groups'] = $isMultiCard
+                    ? null
+                    : Article::normalizeRecommendedNumberGroups($data['recommended_number_groups'] ?? null);
             }
 
             if ($articleColumnExists('cover_image_landscape_path')) {
@@ -4706,12 +4930,24 @@ Route::prefix('admin')->name('admin.')->group(function () use (
         return back()->with('status_message', 'เผยแพร่บทความเรียบร้อย');
     })->name('articles.toggle-publish');
 
-    Route::post('/content-media/{article}', function (Request $request, Article $article) use ($ensureAdmin, $buildArticleSlug, $resolvePlannedArticlePublishedAt, $resolveArticleImageMeta, $sanitizeArticleContent, $articleColumnExists, $ensurePublicStorageLink, $decodeBase64Image, $moveTmpImagesToPermanent) {
+    Route::post('/content-media/{article}', function (Request $request, Article $article) use ($ensureAdmin, $buildArticleSlug, $resolvePlannedArticlePublishedAt, $resolveArticleImageMeta, $sanitizeArticleContent, $articleColumnExists, $ensurePublicStorageLink, $decodeBase64Image, $moveTmpImagesToPermanent, $prepareCardSectionsForStorage) {
         if ($redirect = $ensureAdmin()) {
             return $redirect;
         }
 
-        $data = $request->validate([
+        // Strictly forbid switching article layout_type after creation (standard <-> multi_card).
+        if ($request->filled('layout_type')) {
+            $requestedLayout = strtolower(trim((string) $request->input('layout_type')));
+            if ($requestedLayout !== $article->getResolvedLayoutType()) {
+                throw ValidationException::withMessages([
+                    'layout_type' => 'ไม่สามารถเปลี่ยนรูปแบบบทความระหว่างแบบ 1 รูป กับแบบหลายรูปได้หลังจากสร้างแล้ว',
+                ]);
+            }
+        }
+
+        $isMultiCard = $article->isMultiCard();
+
+        $rules = [
             'title' => [
                 'required',
                 'string',
@@ -4725,7 +4961,7 @@ Route::prefix('admin')->name('admin.')->group(function () use (
                 Rule::unique('articles', 'slug')->ignore($article->id),
             ],
             'excerpt' => ['nullable', 'string'],
-            'content' => ['required', 'string'],
+            'content' => [$isMultiCard ? 'nullable' : 'required', 'string'],
             'meta_description' => ['nullable', 'string', 'max:2000'],
             'keywords' => ['nullable', 'string'],
             'lsi_keywords' => ['nullable', 'string'],
@@ -4742,7 +4978,31 @@ Route::prefix('admin')->name('admin.')->group(function () use (
             'image_guidelines.square_prompt' => ['nullable', 'string'],
             'is_published' => ['nullable', 'boolean'],
             'is_auto_post' => ['nullable', 'boolean'],
-        ]);
+        ];
+
+        if ($isMultiCard) {
+            $rules['card_sections'] = ['required', 'array', 'min:1'];
+            $rules['card_sections.*.id'] = ['nullable', 'string', 'max:80'];
+            $rules['card_sections.*.pair_badge'] = ['nullable', 'string', 'max:80'];
+            $rules['card_sections.*.title'] = ['nullable', 'string', 'max:190'];
+            $rules['card_sections.*.tagline'] = ['nullable', 'string', 'max:255'];
+            $rules['card_sections.*.summary'] = ['nullable', 'string', 'max:4000'];
+            $rules['card_sections.*.highlights'] = ['nullable'];
+            $rules['card_sections.*.highlights_text'] = ['nullable', 'string', 'max:4000'];
+            $rules['card_sections.*.suitable_for'] = ['nullable', 'string', 'max:500'];
+            $rules['card_sections.*.image_path'] = ['nullable', 'string', 'max:500'];
+            $rules['card_sections.*.numbers'] = ['nullable'];
+            $rules['card_sections.*.excluded_numbers'] = ['nullable'];
+        }
+
+        $data = $request->validate($rules);
+
+        $previewNormalizedCards = $isMultiCard ? Article::normalizeCardSections($data['card_sections'] ?? null) : null;
+        if ($isMultiCard && ($previewNormalizedCards === null || $previewNormalizedCards === [])) {
+            throw ValidationException::withMessages([
+                'card_sections' => 'กรุณากรอกข้อมูลการ์ดอย่างน้อย 1 การ์ดสำหรับบทความหลายรูป',
+            ]);
+        }
 
         $slugInput = trim((string) ($data['slug'] ?? ''));
         $slug = $slugInput !== '' ? Str::slug($slugInput) : $buildArticleSlug($data['title'], $article->id);
@@ -4783,10 +5043,11 @@ Route::prefix('admin')->name('admin.')->group(function () use (
         $coverImageSquarePath = $article->cover_image_square_path;
         $imageGuidelines = array_filter([
             'landscape_prompt' => trim((string) ($data['image_guidelines']['landscape_prompt'] ?? '')) ?: null,
-            'square_prompt' => trim((string) ($data['image_guidelines']['square_prompt'] ?? '')) ?: null,
+            'square_prompt' => $isMultiCard ? null : (trim((string) ($data['image_guidelines']['square_prompt'] ?? '')) ?: null),
         ]);
 
-        $content = $sanitizeArticleContent(trim($data['content']));
+        $content = $isMultiCard ? '' : $sanitizeArticleContent(trim((string) ($data['content'] ?? '')));
+        $storedCardSections = null;
 
         try {
             $docRoot = public_path();
@@ -4815,25 +5076,37 @@ Route::prefix('admin')->name('admin.')->group(function () use (
                 }
             }
 
-            $sqPath = trim((string) ($data['sq_path'] ?? ''));
-            if ($sqPath !== '' && $disk->exists($sqPath)) {
-                if (str_contains($sqPath, 'articles/tmp/')) {
-                    // Remove old physical file if exists
-                    if ($coverImageSquarePath && $disk->exists($coverImageSquarePath) && $coverImageSquarePath !== $sqPath) {
-                        $disk->delete($coverImageSquarePath);
+            if (! $isMultiCard) {
+                $sqPath = trim((string) ($data['sq_path'] ?? ''));
+                if ($sqPath !== '' && $disk->exists($sqPath)) {
+                    if (str_contains($sqPath, 'articles/tmp/')) {
+                        // Remove old physical file if exists
+                        if ($coverImageSquarePath && $disk->exists($coverImageSquarePath) && $coverImageSquarePath !== $sqPath) {
+                            $disk->delete($coverImageSquarePath);
+                        }
+                        $newSqPath = $permDir . '/' . basename($sqPath);
+                        $disk->copy($sqPath, $newSqPath); // Use copy so content replacement can still find it in tmp
+                        $coverImageSquarePath = $newSqPath;
+                    } else {
+                        $coverImageSquarePath = $sqPath;
                     }
-                    $newSqPath = $permDir . '/' . basename($sqPath);
-                    $disk->copy($sqPath, $newSqPath); // Use copy so content replacement can still find it in tmp
-                    $coverImageSquarePath = $newSqPath;
-                } else {
-                    $coverImageSquarePath = $sqPath;
                 }
             }
 
             // Sync main cover_image_path: Use square as priority, then landscape
             $coverImagePath = $coverImageSquarePath ?: $coverImageLandscapePath;
 
-            $content = $moveTmpImagesToPermanent($content, $slug, $imageDate->year);
+            if ($isMultiCard) {
+                $storedCardSections = $prepareCardSectionsForStorage(
+                    $data['card_sections'] ?? null,
+                    $permDir,
+                    $article->getCardImagePaths(),
+                    array_filter([$coverImagePath, $coverImageLandscapePath, $coverImageSquarePath])
+                );
+                $content = Article::buildFallbackContentFromCardSections($storedCardSections, $data['excerpt'] ?? null);
+            } else {
+                $content = $moveTmpImagesToPermanent($content, $slug, $imageDate->year);
+            }
 
             // Only reset notified_at when:
             // 1. Article transitions from unpublished → published (new publish)
@@ -4865,6 +5138,10 @@ Route::prefix('admin')->name('admin.')->group(function () use (
                 'cover_image_path' => $coverImagePath,
             ];
 
+            if ($isMultiCard && $articleColumnExists('card_sections')) {
+                $articleData['card_sections'] = $storedCardSections;
+            }
+
             if ($articleColumnExists('image_guidelines')) {
                 $articleData['image_guidelines'] = $imageGuidelines ?: null;
             }
@@ -4885,7 +5162,7 @@ Route::prefix('admin')->name('admin.')->group(function () use (
                 $heading = trim((string) ($data['recommended_numbers_heading'] ?? ''));
                 $articleData['recommended_numbers_heading'] = $heading !== '' ? $heading : null;
             }
-            if ($articleColumnExists('recommended_number_groups')) {
+            if (! $isMultiCard && $articleColumnExists('recommended_number_groups')) {
                 $articleData['recommended_number_groups'] = Article::normalizeRecommendedNumberGroups($data['recommended_number_groups'] ?? null);
             }
 
@@ -4954,6 +5231,13 @@ Route::prefix('admin')->name('admin.')->group(function () use (
                 if (Storage::disk('public')->exists($storagePath)) {
                     Storage::disk('public')->delete($storagePath);
                 }
+            }
+        }
+
+        // 2b. ลบรูปภาพทั้งหมดของการ์ดในบทความแบบหลายรูป (multi_card)
+        foreach ($article->getCardImagePaths() as $cardImagePath) {
+            if (Storage::disk('public')->exists($cardImagePath)) {
+                Storage::disk('public')->delete($cardImagePath);
             }
         }
 
@@ -5649,6 +5933,15 @@ Route::prefix('admin')->name('admin.')->group(function () use (
 // UPDATE
 Route::post('/direct-save-article/{article}', function (Request $request, Article $article) use ($ensureAdmin, $sanitizeArticleContent, $articleColumnExists, $ensurePublicStorageLink, $moveTmpImagesToPermanent) {
     if ($redirect = $ensureAdmin()) return $redirect;
+
+    if ($request->filled('layout_type')) {
+        $requestedLayout = strtolower(trim((string) $request->input('layout_type')));
+        if ($requestedLayout !== $article->getResolvedLayoutType()) {
+            throw ValidationException::withMessages([
+                'layout_type' => 'ไม่สามารถเปลี่ยนรูปแบบบทความระหว่างแบบ 1 รูป กับแบบหลายรูปได้หลังจากสร้างแล้ว',
+            ]);
+        }
+    }
 
     $data = $request->validate([
         'title' => ['required', 'string', 'max:190'],

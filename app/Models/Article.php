@@ -16,11 +16,16 @@ class Article extends Model
     use HasFactory;
     use UnixTimestampSerializable;
 
+    public const LAYOUT_STANDARD = 'standard';
+    public const LAYOUT_MULTI_CARD = 'multi_card';
+
     protected $fillable = [
         'title',
         'slug',
+        'layout_type',
         'excerpt',
         'content',
+        'card_sections',
         'cover_image_path',
         'cover_image_landscape_path',
         'cover_image_square_path',
@@ -49,6 +54,7 @@ class Article extends Model
             'is_auto_post' => 'boolean',
             'is_line_broadcasted' => 'boolean',
             'image_guidelines' => 'array',
+            'card_sections' => 'array',
             'recommended_number_groups' => 'array',
             'published_at' => 'datetime',
             'notified_at' => 'datetime',
@@ -60,12 +66,73 @@ class Article extends Model
 
     protected static function booted(): void
     {
+        static::creating(function (Article $article): void {
+            if (array_key_exists('layout_type', $article->attributes)) {
+                $article->layout_type = self::normalizeLayoutType($article->attributes['layout_type']);
+            }
+        });
+
         static::updating(function (Article $article): void {
-            $contentFields = ['title', 'content', 'excerpt', 'meta_description', 'keywords', 'lsi_keywords', 'recommended_number_groups', 'cover_image_path', 'cover_image_landscape_path', 'cover_image_square_path'];
+            // Layout type is strictly immutable after creation (cannot switch standard <-> multi_card).
+            if ($article->isDirty('layout_type')) {
+                $originalLayout = self::normalizeLayoutType($article->getOriginal('layout_type'));
+                if (self::normalizeLayoutType($article->layout_type) !== $originalLayout) {
+                    $article->layout_type = $originalLayout;
+                }
+            }
+
+            $contentFields = ['title', 'content', 'card_sections', 'excerpt', 'meta_description', 'keywords', 'lsi_keywords', 'recommended_number_groups', 'cover_image_path', 'cover_image_landscape_path', 'cover_image_square_path'];
             if ($article->isDirty($contentFields)) {
                 $article->content_updated_at = now();
             }
         });
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    public static function layoutTypes(): array
+    {
+        return [
+            self::LAYOUT_STANDARD,
+            self::LAYOUT_MULTI_CARD,
+        ];
+    }
+
+    public static function normalizeLayoutType(?string $layoutType): string
+    {
+        $normalized = strtolower(trim((string) $layoutType));
+
+        return in_array($normalized, self::layoutTypes(), true)
+            ? $normalized
+            : self::LAYOUT_STANDARD;
+    }
+
+    public function getResolvedLayoutType(): string
+    {
+        return self::normalizeLayoutType($this->layout_type);
+    }
+
+    public function isMultiCard(): bool
+    {
+        return $this->getResolvedLayoutType() === self::LAYOUT_MULTI_CARD;
+    }
+
+    public function isStandardLayout(): bool
+    {
+        return ! $this->isMultiCard();
+    }
+
+    public function layoutLabel(): string
+    {
+        return $this->isMultiCard()
+            ? 'บทความหลายรูป (แบบการ์ด)'
+            : 'บทความ 1 รูป (แบบมาตรฐาน)';
+    }
+
+    public function layoutBadgeLabel(): string
+    {
+        return $this->isMultiCard() ? 'หลายรูป' : '1 รูป';
     }
 
     public function scopePublished(Builder $query): Builder
@@ -232,6 +299,308 @@ class Article extends Model
                 'patterns' => $patterns,
                 'excluded_patterns' => $excludedPatterns,
                 'numbers' => $matchingNumbers,
+            ];
+        }
+
+        return $resolved;
+    }
+
+    /**
+     * Normalize multi-card sections into a clean, consistent array structure.
+     *
+     * @param  array<int, mixed>|null  $sections
+     * @return array<int, array{
+     *     id: string,
+     *     pair_badge: string,
+     *     title: string,
+     *     tagline: string,
+     *     summary: string,
+     *     highlights: array<int, string>,
+     *     suitable_for: string,
+     *     image_path: string,
+     *     numbers: array<int, string>,
+     *     excluded_numbers: array<int, string>
+     * }>|null
+     */
+    public static function normalizeCardSections(?array $sections): ?array
+    {
+        if (! is_array($sections)) {
+            return null;
+        }
+
+        $normalized = [];
+        $usedIds = [];
+
+        foreach ($sections as $index => $section) {
+            if (! is_array($section)) {
+                continue;
+            }
+
+            $pairBadge = trim((string) ($section['pair_badge'] ?? ''));
+            $title = trim((string) ($section['title'] ?? ''));
+            $tagline = trim((string) ($section['tagline'] ?? ''));
+            $summary = trim((string) ($section['summary'] ?? ''));
+            $suitableFor = trim((string) ($section['suitable_for'] ?? ''));
+
+            $rawImagePath = trim((string) ($section['image_path'] ?? ''));
+            $rawImagePath = ltrim(str_replace('\\', '/', $rawImagePath), '/');
+            if (str_contains($rawImagePath, '..')) {
+                $rawImagePath = '';
+            }
+
+            $rawHighlights = $section['highlights'] ?? ($section['highlights_text'] ?? []);
+            if (is_string($rawHighlights)) {
+                $highlightLines = preg_split('/\r\n|\r|\n/u', $rawHighlights) ?: [];
+            } elseif (is_array($rawHighlights)) {
+                $highlightLines = array_map('strval', $rawHighlights);
+            } else {
+                $highlightLines = [];
+            }
+
+            $highlights = [];
+            foreach ($highlightLines as $line) {
+                $cleanLine = trim(preg_replace('/^[\-\•\*\s]+/u', '', $line) ?? $line);
+                if ($cleanLine !== '') {
+                    $highlights[] = $cleanLine;
+                }
+            }
+
+            $rawNumbers = $section['numbers'] ?? '';
+            if (is_array($rawNumbers)) {
+                $rawNumbers = implode(' ', array_map('strval', $rawNumbers));
+            } else {
+                $rawNumbers = (string) $rawNumbers;
+            }
+            preg_match_all('/\d{2,10}/', $rawNumbers, $numberMatches);
+            $numbers = array_values(array_unique($numberMatches[0] ?? []));
+
+            $rawExcluded = $section['excluded_numbers'] ?? '';
+            if (is_array($rawExcluded)) {
+                $rawExcluded = implode(' ', array_map('strval', $rawExcluded));
+            } else {
+                $rawExcluded = (string) $rawExcluded;
+            }
+            preg_match_all('/\d{1,7}/', $rawExcluded, $excludedMatches);
+            $excludedNumbers = array_values(array_unique($excludedMatches[0] ?? []));
+
+            if (
+                $title === ''
+                && $pairBadge === ''
+                && $summary === ''
+                && $rawImagePath === ''
+                && $highlights === []
+                && $numbers === []
+            ) {
+                continue;
+            }
+
+            $cardNumber = count($normalized) + 1;
+            if ($title === '') {
+                $title = $pairBadge !== '' ? $pairBadge : 'หัวข้อที่ ' . $cardNumber;
+            }
+
+            $baseId = 'card-' . $cardNumber;
+            $candidateId = trim((string) ($section['id'] ?? ''));
+            if ($candidateId !== '' && preg_match('/^[a-z0-9]+(?:-[a-z0-9]+)*$/', $candidateId) === 1 && ! in_array($candidateId, $usedIds, true)) {
+                $id = $candidateId;
+            } else {
+                $id = $baseId;
+                $suffix = 2;
+                while (in_array($id, $usedIds, true)) {
+                    $id = $baseId . '-' . $suffix;
+                    $suffix++;
+                }
+            }
+            $usedIds[] = $id;
+
+            $normalized[] = [
+                'id' => $id,
+                'pair_badge' => $pairBadge,
+                'title' => $title,
+                'tagline' => $tagline,
+                'summary' => $summary,
+                'highlights' => $highlights,
+                'suitable_for' => $suitableFor,
+                'image_path' => $rawImagePath,
+                'numbers' => $numbers,
+                'excluded_numbers' => $excludedNumbers,
+            ];
+        }
+
+        return $normalized !== [] ? $normalized : null;
+    }
+
+    /**
+     * Build fallback semantic HTML content from card sections for search, excerpt, and SEO helpers.
+     *
+     * @param  array<int, array<string, mixed>>  $sections
+     */
+    public static function buildFallbackContentFromCardSections(array $sections, ?string $excerpt = null): string
+    {
+        $parts = [];
+        $cleanExcerpt = trim((string) $excerpt);
+        if ($cleanExcerpt !== '') {
+            $parts[] = '<p>' . e($cleanExcerpt) . '</p>';
+        }
+
+        foreach ($sections as $section) {
+            $title = trim((string) ($section['title'] ?? ''));
+            if ($title !== '') {
+                $parts[] = '<h2>' . e($title) . '</h2>';
+            }
+
+            $summary = trim((string) ($section['summary'] ?? ''));
+            if ($summary !== '') {
+                $parts[] = '<p>' . e($summary) . '</p>';
+            }
+
+            $highlights = is_array($section['highlights'] ?? null) ? $section['highlights'] : [];
+            if ($highlights !== []) {
+                $items = array_map(static fn (string $line): string => '<li>' . e($line) . '</li>', $highlights);
+                $parts[] = '<ul>' . implode('', $items) . '</ul>';
+            }
+
+            $suitableFor = trim((string) ($section['suitable_for'] ?? ''));
+            if ($suitableFor !== '') {
+                $parts[] = '<p><strong>เหมาะสำหรับ:</strong> ' . e($suitableFor) . '</p>';
+            }
+        }
+
+        return trim(implode("\n", $parts));
+    }
+
+    /**
+     * Return all stored image paths referenced by card_sections.
+     *
+     * @return array<int, string>
+     */
+    public function getCardImagePaths(): array
+    {
+        $sections = self::normalizeCardSections($this->card_sections) ?? [];
+        $paths = [];
+
+        foreach ($sections as $section) {
+            if ($section['image_path'] !== '') {
+                $paths[] = $section['image_path'];
+            }
+        }
+
+        return array_values(array_unique($paths));
+    }
+
+    /**
+     * Resolve live available phone numbers for each multi-card section without duplicates across cards.
+     *
+     * @return array<int, array{
+     *     id: string,
+     *     pair_badge: string,
+     *     title: string,
+     *     tagline: string,
+     *     summary: string,
+     *     highlights: array<int, string>,
+     *     suitable_for: string,
+     *     image_path: string,
+     *     image_url: ?string,
+     *     numbers_patterns: array<int, string>,
+     *     excluded_patterns: array<int, string>,
+     *     more_query: string,
+     *     numbers: \Illuminate\Support\Collection<int, PhoneNumber>
+     * }>
+     */
+    public function resolveMultiCardSections(int $limitPerCard = 4): array
+    {
+        $sections = self::normalizeCardSections($this->card_sections);
+        if ($sections === null) {
+            return [];
+        }
+
+        $usedPhoneIds = [];
+        $resolved = [];
+
+        foreach ($sections as $section) {
+            $patterns = $section['numbers'];
+            $excludedPatterns = $section['excluded_numbers'];
+            $matchedNumbers = collect();
+
+            if ($patterns !== [] || $excludedPatterns !== []) {
+                // First pass: when 2+ patterns are configured (e.g. 36 + 24), prioritize numbers containing all of them.
+                if (count($patterns) >= 2) {
+                    $exactQuery = PhoneNumber::query()
+                        ->with('package')
+                        ->available()
+                        ->supportedNetwork()
+                        ->when($usedPhoneIds !== [], fn (Builder $query) => $query->whereNotIn('id', $usedPhoneIds));
+
+                    foreach ($patterns as $pattern) {
+                        if (str_starts_with($pattern, '0')) {
+                            $exactQuery->where('phone_number', 'like', '%' . $pattern . '%');
+                        } else {
+                            $exactQuery->where('phone_number', 'like', '___%' . $pattern . '%');
+                        }
+                    }
+
+                    foreach ($excludedPatterns as $excluded) {
+                        $exactQuery->where('phone_number', 'not like', '___%' . $excluded . '%');
+                    }
+
+                    $matchedNumbers = $exactQuery
+                        ->inRandomOrder()
+                        ->limit($limitPerCard)
+                        ->get();
+                }
+
+                // Second pass: fill remaining slots matching any configured pattern.
+                if ($matchedNumbers->count() < $limitPerCard) {
+                    $excludeIds = array_merge($usedPhoneIds, $matchedNumbers->pluck('id')->all());
+                    $remaining = $limitPerCard - $matchedNumbers->count();
+
+                    $anyQuery = PhoneNumber::query()
+                        ->with('package')
+                        ->available()
+                        ->supportedNetwork()
+                        ->when($excludeIds !== [], fn (Builder $query) => $query->whereNotIn('id', $excludeIds))
+                        ->when($patterns !== [], function (Builder $query) use ($patterns): void {
+                            $query->where(function (Builder $subQuery) use ($patterns): void {
+                                foreach ($patterns as $pattern) {
+                                    if (str_starts_with($pattern, '0')) {
+                                        $subQuery->orWhere('phone_number', 'like', '%' . $pattern . '%');
+                                    } else {
+                                        $subQuery->orWhere('phone_number', 'like', '___%' . $pattern . '%');
+                                    }
+                                }
+                            });
+                        })
+                        ->when($excludedPatterns !== [], function (Builder $query) use ($excludedPatterns): void {
+                            foreach ($excludedPatterns as $excluded) {
+                                $query->where('phone_number', 'not like', '___%' . $excluded . '%');
+                            }
+                        });
+
+                    $extraNumbers = $anyQuery
+                        ->inRandomOrder()
+                        ->limit($remaining)
+                        ->get();
+
+                    $matchedNumbers = $matchedNumbers->concat($extraNumbers)->values();
+                }
+            }
+
+            $usedPhoneIds = array_merge($usedPhoneIds, $matchedNumbers->pluck('id')->all());
+
+            $resolved[] = [
+                'id' => $section['id'],
+                'pair_badge' => $section['pair_badge'],
+                'title' => $section['title'],
+                'tagline' => $section['tagline'],
+                'summary' => $section['summary'],
+                'highlights' => $section['highlights'],
+                'suitable_for' => $section['suitable_for'],
+                'image_path' => $section['image_path'],
+                'image_url' => $section['image_path'] !== '' ? asset('storage/' . ltrim($section['image_path'], '/')) : null,
+                'numbers_patterns' => $patterns,
+                'excluded_patterns' => $excludedPatterns,
+                'more_query' => $patterns[0] ?? '',
+                'numbers' => $matchedNumbers,
             ];
         }
 

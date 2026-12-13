@@ -11,14 +11,15 @@
 @section('og_url', route('articles.show', $article->slug))
 @php
   $isLotteryArticle = \App\Models\LotteryResult::isLotterySlug($article->slug);
+  $isMultiCardArticle = ! $isLotteryArticle && $article->isMultiCard();
   $detailCoverPath = $isLotteryArticle
       ? ($article->cover_image_square_path ?: $article->cover_image_path)
-      : ($article->cover_image_square_path ?: ($article->cover_image_path ?: $article->cover_image_landscape_path));
-  // Lottery: use the landscape cover for social previews — it carries no prize
-  // numbers, so people must click through to read the results. Regular
-  // articles keep the square-first cover.
-  $detailCoverCandidate = $isLotteryArticle
-      ? ($article->cover_image_landscape_path ?: ($article->cover_image_square_path ?: $article->cover_image_path))
+      : ($isMultiCardArticle
+          ? ($article->cover_image_landscape_path ?: ($article->cover_image_path ?: $article->cover_image_square_path))
+          : ($article->cover_image_square_path ?: ($article->cover_image_path ?: $article->cover_image_landscape_path)));
+  // Lottery & multi-card articles use landscape cover for social previews; regular articles keep square-first cover.
+  $detailCoverCandidate = ($isLotteryArticle || $isMultiCardArticle)
+      ? ($article->cover_image_landscape_path ?: ($article->cover_image_path ?: $article->cover_image_square_path))
       : ($article->cover_image_square_path ?: $article->cover_image_path);
   $ogImagePath = asset('images/home_banner.jpg');
   $ogImageType = 'image/jpeg';
@@ -232,7 +233,13 @@
         @endif
       </header>
 
-      @if ($detailCoverPath && ! empty($lotteryResult))
+      @if ($isMultiCardArticle)
+        @include('articles.partials.multi-card-show', [
+            'article' => $article,
+            'coverCacheBuster' => $coverCacheBuster,
+        ])
+      @else
+        @if ($detailCoverPath && ! empty($lotteryResult))
         <div class="article-detail__lottery-cover-media" data-lottery-cover-media>
           <figure class="article-detail__cover-wrap article-detail__cover-wrap--media">
             <img
@@ -531,6 +538,7 @@
           @endforeach
         </div>
       @endif
+      @endif
 
       <div class="article-detail__share article-detail__share--bottom">
         <span class="article-detail__share-label">แชร์บทความ:</span>
@@ -582,6 +590,7 @@
         </div>
       </div>
 
+      @if(! $isMultiCardArticle)
       @php
         $customNumberGroups = collect($article->resolveRecommendedNumberGroups(8))
             ->filter(fn (array $group): bool => $group['numbers']->count() > 0)
@@ -709,6 +718,7 @@
               </div>
             @endif
         </section>
+      @endif
       @endif
 
       <section class="article-comments article-comments--readers">

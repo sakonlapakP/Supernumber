@@ -290,12 +290,105 @@
             grid-template-columns: 1fr !important;
         }
     }
+
+    /* Article Layout Type Selector (Create only - immutable after save) */
+    .layout-picker {
+        margin-bottom: 24px;
+        padding: 20px 22px;
+        border-radius: 16px;
+        background: #ffffff;
+        border: 1.5px solid rgba(216, 163, 74, 0.28);
+        box-shadow: 0 10px 26px rgba(70, 55, 43, 0.05);
+    }
+    .layout-picker__head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        flex-wrap: wrap;
+        margin-bottom: 14px;
+    }
+    .layout-picker__title {
+        margin: 0;
+        font-size: 16px;
+        font-weight: 800;
+        color: #1e1915;
+    }
+    .layout-picker__lock-note {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 5px 12px;
+        border-radius: 999px;
+        background: #fef3c7;
+        border: 1px solid #f59e0b;
+        color: #92400e;
+        font-size: 12.5px;
+        font-weight: 700;
+    }
+    .layout-picker__grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 14px;
+    }
+    .layout-option {
+        position: relative;
+        display: flex;
+        align-items: flex-start;
+        gap: 14px;
+        padding: 16px 18px;
+        border-radius: 14px;
+        border: 2px solid rgba(42, 35, 33, 0.14);
+        background: #fdfbf8;
+        cursor: pointer;
+        transition: all 0.2s ease;
+    }
+    .layout-option:hover {
+        border-color: rgba(216, 163, 74, 0.7);
+        background: #fffdf8;
+    }
+    .layout-option.is-selected {
+        border-color: #d8a34a;
+        background: linear-gradient(135deg, #fffdf7 0%, #fbf2df 100%);
+        box-shadow: 0 8px 20px rgba(216, 163, 74, 0.14);
+    }
+    .layout-option input[type="radio"] {
+        margin-top: 4px;
+        width: 18px;
+        height: 18px;
+        accent-color: #b47b21;
+        flex-shrink: 0;
+    }
+    .layout-option__title {
+        display: block;
+        font-size: 15.5px;
+        font-weight: 800;
+        color: #1e1915;
+        margin-bottom: 4px;
+    }
+    .layout-option__desc {
+        display: block;
+        font-size: 13px;
+        color: #5e5147;
+        line-height: 1.55;
+    }
+    @media (max-width: 768px) {
+        .layout-picker__grid {
+            grid-template-columns: 1fr;
+        }
+    }
   </style>
+
+  @php
+    $selectedLayoutType = \App\Models\Article::normalizeLayoutType(
+        old('layout_type', request()->query('layout', \App\Models\Article::LAYOUT_STANDARD))
+    );
+  @endphp
 
   <div class="admin-page-head">
     <div>
       <h1>สร้างบทความใหม่</h1>
-      <p class="admin-subtitle">กรอกข้อมูลและอัปโหลดรูปภาพ (ระบบ Standard Upload + Drag & Drop)</p>
+      <p class="admin-subtitle">เลือกรูปแบบบทความ (1 รูป หรือ หลายรูป) กรอกข้อมูล และอัปโหลดรูปภาพ</p>
     </div>
   </div>
 
@@ -307,8 +400,8 @@
     </div>
   @endif
 
-  <!-- AI Article Generator (InferStack) Premium Card -->
-  <div class="ai-generator-container" style="background: linear-gradient(135deg, #1d1816 0%, #35281e 100%); border: 1.5px solid #d8a34a; border-radius: 16px; padding: 24px; margin-bottom: 28px; box-shadow: 0 10px 25px rgba(216, 163, 74, 0.08); color: #fff;">
+  <!-- AI Article Generator (InferStack) Premium Card (Standard layout only) -->
+  <div class="ai-generator-container" data-layout-section="standard" style="{{ $selectedLayoutType === 'standard' ? '' : 'display: none;' }} background: linear-gradient(135deg, #1d1816 0%, #35281e 100%); border: 1.5px solid #d8a34a; border-radius: 16px; padding: 24px; margin-bottom: 28px; box-shadow: 0 10px 25px rgba(216, 163, 74, 0.08); color: #fff;">
     <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-bottom: 20px; border-bottom: 1px solid rgba(216, 163, 74, 0.2); padding-bottom: 16px;">
       <div style="display: flex; align-items: center; gap: 12px;">
         <span style="font-size: 28px; filter: drop-shadow(0 0 8px rgba(216, 163, 74, 0.6));">✨</span>
@@ -354,8 +447,43 @@
   <section class="admin-card admin-feature-card">
     <form id="main-create-form" action="{{ route('admin.articles.store') }}" method="post" class="admin-form">
       @csrf
-      <input type="hidden" id="land_path" name="land_path" value="" />
-      <input type="hidden" id="sq_path" name="sq_path" value="" />
+      <input type="hidden" id="land_path" name="land_path" value="{{ old('land_path', '') }}" />
+      <input type="hidden" id="sq_path" name="sq_path" value="{{ old('sq_path', '') }}" />
+
+      <div class="layout-picker" data-layout-picker>
+        <div class="layout-picker__head">
+          <h2 class="layout-picker__title">เลือกรูปแบบบทความ</h2>
+          <span class="layout-picker__lock-note">หลังสร้างแล้วไม่สามารถเปลี่ยนรูปแบบระหว่าง 1 รูป กับ หลายรูป ได้</span>
+        </div>
+        <div class="layout-picker__grid">
+          <label class="layout-option {{ $selectedLayoutType === 'standard' ? 'is-selected' : '' }}" data-layout-option="standard">
+            <input
+              type="radio"
+              name="layout_type"
+              value="standard"
+              {{ $selectedLayoutType === 'standard' ? 'checked' : '' }}
+              data-layout-radio
+            />
+            <span>
+              <span class="layout-option__title">บทความ 1 รูป (แบบมาตรฐาน)</span>
+              <span class="layout-option__desc">รูปปก 1 ชุด + เนื้อหาบทความแบบยาว (Rich Text) + กลุ่มเบอร์แนะนำท้ายบทความ</span>
+            </span>
+          </label>
+          <label class="layout-option {{ $selectedLayoutType === 'multi_card' ? 'is-selected' : '' }}" data-layout-option="multi_card">
+            <input
+              type="radio"
+              name="layout_type"
+              value="multi_card"
+              {{ $selectedLayoutType === 'multi_card' ? 'checked' : '' }}
+              data-layout-radio
+            />
+            <span>
+              <span class="layout-option__title">บทความหลายรูป (แบบการ์ด)</span>
+              <span class="layout-option__desc">รูปปก Hero ด้านบน + การ์ดหลายรูปเรียงต่อเนื่อง + โซนเบอร์ว่างรวมด้านล่างพร้อมแท็บกรอง</span>
+            </span>
+          </label>
+        </div>
+      </div>
 
       <div class="admin-field">
         <label for="title">หัวข้อบทความ</label>
@@ -373,7 +501,7 @@
         <textarea name="excerpt" class="admin-input" style="min-height: 60px; padding-top: 12px;" placeholder="พิมพ์คำโปรยสั้นๆ... (ไม่บังคับ)">{{ old('excerpt') }}</textarea>
       </div>
 
-      <div class="admin-field" style="margin-top:20px; border-left: 4px solid #3b82f6; padding-left: 15px;">
+      <div class="admin-field" data-layout-section="standard" style="{{ $selectedLayoutType === 'standard' ? '' : 'display:none;' }} margin-top:20px; border-left: 4px solid #3b82f6; padding-left: 15px;">
         <label style="font-size: 16px; color: #1e293b; font-weight: bold;">เนื้อหาบทความ (สำหรับแสดงบนหน้าเว็บหลัก)</label>
         <div class="admin-rte">
           <div class="admin-rte__toolbar">
@@ -388,6 +516,10 @@
           <div id="rich-editor" class="admin-rte__editor" contenteditable="true" style="min-height: 400px; font-size: 16px; line-height: 1.8;"></div>
         </div>
         <textarea id="hidden-content" name="content" style="display: none;">{{ old('content') }}</textarea>
+      </div>
+
+      <div data-layout-section="multi_card" style="{{ $selectedLayoutType === 'multi_card' ? '' : 'display:none;' }}">
+        @include('admin.partials.article-card-sections-editor', ['article' => new \App\Models\Article()])
       </div>
 
       <div class="admin-field" style="margin-top:20px;">
@@ -405,49 +537,51 @@
         <input type="text" name="lsi_keywords" class="admin-input" value="{{ old('lsi_keywords') }}" placeholder="เช่น เปลี่ยนเบอร์, พลังตัวเลข, ทำนายดวง" />
       </div>
 
-      @include('admin.partials.article-recommended-numbers-editor', ['article' => new \App\Models\Article()])
+      <div data-layout-section="standard" style="{{ $selectedLayoutType === 'standard' ? '' : 'display:none;' }}">
+        @include('admin.partials.article-recommended-numbers-editor', ['article' => new \App\Models\Article()])
+      </div>
 
 
 
       <div class="admin-image-grid">
         <div class="admin-field" style="margin-top:30px; border-left: 4px solid #2563eb; padding-left: 15px;">
-          <label style="font-size: 16px; color: #1e293b; font-weight: bold;">รูปหน้ารวมบทความ (แนวนอน 16:9 / 4:3)</label>
+          <label id="land-cover-label" style="font-size: 16px; color: #1e293b; font-weight: bold;">{{ $selectedLayoutType === 'multi_card' ? 'รูปปก Hero ด้านบนบทความและหน้ารวม (แนวนอน 16:9)' : 'รูปหน้ารวมบทความ (แนวนอน 16:9 / 4:3)' }}</label>
           <div class="admin-drop-zone" data-drop-zone data-path-target="land_path">
             <input type="file" id="upload_media_land" class="admin-drop-zone__input" accept="image/jpeg,image/png,image/webp" data-drop-zone-input />
-            <label for="upload_media_land" class="drop-text">🖼️ ลากรูปมาวางที่นี่ หรือคลิกเพื่อเลือกไฟล์</label>
+            <label for="upload_media_land" class="drop-text">ลากรูปมาวางที่นี่ หรือคลิกเพื่อเลือกไฟล์</label>
             <button type="button" class="admin-drop-zone__button" data-drop-zone-button>browse</button>
           </div>
-          <div class="admin-preview-box" data-preview-box style="display:none;">
-            <img src="" class="admin-preview-img" data-preview-img style="aspect-ratio:16/9; object-fit:cover; border: 2px solid #2563eb;" />
-            <p class="admin-preview-info" data-preview-info style="color: #2563eb; font-weight: bold;"></p>
+          <div class="admin-preview-box" data-preview-box style="{{ old('land_path') ? '' : 'display:none;' }}">
+            <img src="{{ old('land_path') ? asset('storage/' . ltrim((string) old('land_path'), '/')) : '' }}" class="admin-preview-img" data-preview-img style="aspect-ratio:16/9; object-fit:cover; border: 2px solid #2563eb;" />
+            <p class="admin-preview-info" data-preview-info style="color: #2563eb; font-weight: bold;">{{ old('land_path') ? 'รูปที่อัปโหลดไว้: ' . old('land_path') : '' }}</p>
           </div>
           <div class="admin-field" style="margin-top:16px;">
             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; gap: 8px;">
               <label for="landscape_prompt" style="margin-bottom: 0;">Prompt รูปหน้ารวมบทความ 16:9</label>
               <button type="button" class="copy-prompt-btn" onclick="copyFormattedPrompt('landscape_prompt', this)">
-                📋 คัดลอก Prompt
+                คัดลอก Prompt
               </button>
             </div>
             <textarea id="landscape_prompt" name="image_guidelines[landscape_prompt]" class="admin-input" style="min-height: 96px; padding-top: 12px;" placeholder="Prompt สำหรับรูป 16:9">{{ old('image_guidelines.landscape_prompt') }}</textarea>
           </div>
         </div>
 
-        <div class="admin-field" style="margin-top:30px; border-left: 4px solid #10b981; padding-left: 15px;">
+        <div class="admin-field" data-layout-section="standard" style="{{ $selectedLayoutType === 'standard' ? '' : 'display:none;' }} margin-top:30px; border-left: 4px solid #10b981; padding-left: 15px;">
           <label style="font-size: 16px; color: #1e293b; font-weight: bold;">รูปภาพบทความ (จัตุรัส 1:1)</label>
           <div class="admin-drop-zone" data-drop-zone data-path-target="sq_path">
             <input type="file" id="upload_media_sq" class="admin-drop-zone__input" accept="image/jpeg,image/png,image/webp" data-drop-zone-input />
-            <label for="upload_media_sq" class="drop-text">🖼️ ลากรูปมาวางที่นี่ หรือคลิกเพื่อเลือกไฟล์</label>
+            <label for="upload_media_sq" class="drop-text">ลากรูปมาวางที่นี่ หรือคลิกเพื่อเลือกไฟล์</label>
             <button type="button" class="admin-drop-zone__button" data-drop-zone-button>browse</button>
           </div>
-          <div class="admin-preview-box" data-preview-box style="display:none;">
-            <img src="" class="admin-preview-img" data-preview-img style="aspect-ratio:1/1; object-fit:cover; border: 2px solid #10b981;" />
-            <p class="admin-preview-info" data-preview-info style="color: #059669; font-weight: bold;"></p>
+          <div class="admin-preview-box" data-preview-box style="{{ old('sq_path') ? '' : 'display:none;' }}">
+            <img src="{{ old('sq_path') ? asset('storage/' . ltrim((string) old('sq_path'), '/')) : '' }}" class="admin-preview-img" data-preview-img style="aspect-ratio:1/1; object-fit:cover; border: 2px solid #10b981;" />
+            <p class="admin-preview-info" data-preview-info style="color: #059669; font-weight: bold;">{{ old('sq_path') ? 'รูปที่อัปโหลดไว้: ' . old('sq_path') : '' }}</p>
           </div>
           <div class="admin-field" style="margin-top:16px;">
             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; gap: 8px;">
               <label for="square_prompt" style="margin-bottom: 0;">Prompt รูปภาพบทความ 1:1</label>
               <button type="button" class="copy-prompt-btn" onclick="copyFormattedPrompt('square_prompt', this)">
-                📋 คัดลอก Prompt
+                คัดลอก Prompt
               </button>
             </div>
             <textarea id="square_prompt" name="image_guidelines[square_prompt]" class="admin-input" style="min-height: 96px; padding-top: 12px;" placeholder="Prompt สำหรับรูป 1:1">{{ old('image_guidelines.square_prompt') }}</textarea>
@@ -644,10 +778,49 @@
   document.addEventListener('DOMContentLoaded', () => {
     const editor = document.getElementById('rich-editor');
     const form   = document.getElementById('main-create-form');
-    editor.innerHTML = @json(old('content', '')) || '';
-    editor.addEventListener('input', window.syncContent);
-    editor.addEventListener('blur',  window.syncContent);
-    window.syncContent();
+    if (editor) {
+      editor.innerHTML = @json(old('content', '')) || '';
+      editor.addEventListener('input', window.syncContent);
+      editor.addEventListener('blur',  window.syncContent);
+      window.syncContent();
+    }
+
+    // ---- Layout Type Switcher (Create only) ----
+    const layoutRadios = Array.from(document.querySelectorAll('[data-layout-radio]'));
+    const layoutSections = Array.from(document.querySelectorAll('[data-layout-section]'));
+    const layoutOptions = Array.from(document.querySelectorAll('[data-layout-option]'));
+    const landCoverLabel = document.getElementById('land-cover-label');
+
+    const getSelectedLayout = () => {
+      const checked = layoutRadios.find((radio) => radio.checked);
+      return checked ? checked.value : 'standard';
+    };
+
+    const applyLayoutMode = (layout) => {
+      layoutOptions.forEach((opt) => {
+        opt.classList.toggle('is-selected', opt.getAttribute('data-layout-option') === layout);
+      });
+
+      layoutSections.forEach((section) => {
+        const isMatch = section.getAttribute('data-layout-section') === layout;
+        section.style.display = isMatch ? '' : 'none';
+        section.querySelectorAll('input, textarea, select').forEach((control) => {
+          control.disabled = !isMatch;
+        });
+      });
+
+      if (landCoverLabel) {
+        landCoverLabel.textContent =
+          layout === 'multi_card'
+            ? 'รูปปก Hero ด้านบนบทความและหน้ารวม (แนวนอน 16:9)'
+            : 'รูปหน้ารวมบทความ (แนวนอน 16:9 / 4:3)';
+      }
+    };
+
+    layoutRadios.forEach((radio) => {
+      radio.addEventListener('change', () => applyLayoutMode(radio.value));
+    });
+    applyLayoutMode(getSelectedLayout());
 
     // AI Generation Frontend Handler
     const btnGenerateAi = document.getElementById('btn-generate-ai');
@@ -766,22 +939,36 @@
     }
 
     form.addEventListener('submit', e => {
-      window.syncContent();
-      if (pendingUploads > 0) {
-        e.preventDefault();
-        alert('⏳ ยังอัปโหลดรูปไม่เสร็จ กรุณารอสักครู่ครับ'); return;
+      const activeLayout = getSelectedLayout();
+      if (activeLayout === 'standard') {
+        window.syncContent();
       }
-      const content = document.getElementById('hidden-content').value.trim();
-      if (!content || content.replace(/<[^>]*>?/gm, '').trim() === '') {
+      if (pendingUploads > 0 || (window.articlePendingUploads || 0) > 0) {
         e.preventDefault();
-        alert('🛑 กรุณากรอก "เนื้อหาบทความ" ด้วยครับพี่!');
-        editor.focus();
-        editor.style.border = '2px solid #ef4444';
-        setTimeout(() => editor.style.border = '1px solid #d8e0ec', 3000);
-        return;
+        alert('ยังอัปโหลดรูปไม่เสร็จ กรุณารอสักครู่ครับ'); return;
+      }
+      if (activeLayout === 'multi_card') {
+        const titleInputs = Array.from(document.querySelectorAll('[data-multi-card-editor] [data-mc-field="title"]'));
+        const hasAnyCardTitle = titleInputs.some((input) => !input.disabled && input.value.trim() !== '');
+        if (!hasAnyCardTitle) {
+          e.preventDefault();
+          alert('กรุณากรอก "หัวข้อการ์ด" อย่างน้อย 1 การ์ดก่อนบันทึกครับ');
+          if (titleInputs[0]) titleInputs[0].focus();
+          return;
+        }
+      } else {
+        const content = document.getElementById('hidden-content').value.trim();
+        if (!content || content.replace(/<[^>]*>?/gm, '').trim() === '') {
+          e.preventDefault();
+          alert('กรุณากรอก "เนื้อหาบทความ" ด้วยครับ');
+          editor.focus();
+          editor.style.border = '2px solid #ef4444';
+          setTimeout(() => editor.style.border = '1px solid #d8e0ec', 3000);
+          return;
+        }
       }
       const btn = form.querySelector('button[type="submit"]');
-      btn.disabled = true; btn.innerText = '⏳ กำลังบันทึก...';
+      btn.disabled = true; btn.innerText = 'กำลังบันทึก...';
     });
   });
 </script>

@@ -7,9 +7,11 @@ use App\Models\LotteryResult;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Storage;
 
 class FacebookPagePoster
 {
+    private const MAX_MULTI_PHOTO_COUNT = 10;
     private const LOTTERY_SLUG_PATTERN = '/thai-goverment-lottery-\d{6}(first|second|third)/';
 
     private const THAI_MONTHS = [
@@ -40,6 +42,17 @@ class FacebookPagePoster
         $articleUrl = route('articles.show', ['slug' => $article->slug]);
         $isLottery = $this->isLotteryArticle($article);
 
+        // Multi-card articles with 2+ images are published as a single Facebook Multi-Photo post
+        // (Hero landscape image first, followed by each card image with its own caption).
+        if (! $isLottery && $article->isMultiCard()) {
+            $multiPhotos = $this->collectMultiCardPhotos($article, $articleUrl, $manualImageUrl);
+            if (count($multiPhotos) >= 2) {
+                Log::info("FB Post Debug: Article {$article->id} - Type: multi_photo (" . count($multiPhotos) . " photos) - URL: {$articleUrl}");
+
+                return $this->postMultiPhotoArticle($article, $pageId, $accessToken, $articleUrl, $multiPhotos);
+            }
+        }
+
         $message = $isLottery
             ? $this->buildLotteryMessage($article, $articleUrl)
             : $this->buildRegularMessage($article, $articleUrl);
@@ -68,6 +81,206 @@ class FacebookPagePoster
             Log::error("FB Post exception: " . $e->getMessage());
             return ['success' => false, 'error' => 'System Exception: ' . $e->getMessage()];
         }
+    }
+
+    /**
+     * Collect ordered photos for a multi-card Facebook Multi-Photo post:
+     * Hero landscape image first, followed by each card image.
+     *
+     * @return array<int, array{storage_path: ?string, url: string, caption: string}>
+     */
+    private function collectMultiCardPhotos(Article $article, string $articleUrl, ?string $manualImageUrl = null): array
+    {
+        $photos = [];
+        $seenKeys = [];
+
+        $appendPhoto = static function (?string $rawPathOrUrl, string $caption) use (&$photos, &$seenKeys): void {
+            $raw = trim((string) $rawPathOrUrl);
+            if ($raw === '' || count($photos) >= self::MAX_MULTI_PHOTO_COUNT) {
+                return;
+            }
+
+            $isAbsoluteUrl = str_starts_with($raw, 'http://') || str_starts_with($raw, 'https://');
+            $storagePath = $isAbsoluteUrl ? null : ltrim($raw, '/');
+            $publicUrl = $isAbsoluteUrl ? $raw : asset('storage/' . $storagePath);
+            $dedupeKey = $storagePath ?? $publicUrl;
+
+            if (isset($seenKeys[$dedupeKey])) {
+                return;
+            }
+            $seenKeys[$dedupeKey] = true;
+
+            $photos[] = [
+                'storage_path' => $storagePath,
+                'url' => $publicUrl,
+                'caption' => trim($caption),
+            ];
+        };
+
+        // 1. Hero cover image (landscape preferred so Facebook displays it prominently at top)
+        $heroSource = trim((string) $manualImageUrl) !== ''
+            ? $manualImageUrl
+            : ($article->cover_image_landscape_path ?: ($article->cover_image_path ?: $article->cover_image_square_path));
+
+        if ($heroSource) {
+            $heroCaptionParts = array_filter([
+                trim((string) $article->title),
+                trim(strip_tags((string) ($article->excerpt ?? ''))),
+                'อ่านบทความเต็มและเลือกดูเบอร์ว่าง: ' . $articleUrl,
+            ]);
+            $appendPhoto($heroSource, implode("\n\n", $heroCaptionParts));
+        }
+
+        // 2. Card section images in order, each with its own caption
+        $cards = Article::normalizeCardSections($article->card_sections) ?? [];
+        foreach ($cards as $card) {
+            $imagePath = trim((string) ($card['image_path'] ?? ''));
+            if ($imagePath === '') {
+                continue;
+            }
+
+            $cardCaptionParts = [];
+            $title = trim((string) ($card['title'] ?? ''));
+            $pairBadge = trim((string) ($card['pair_badge'] ?? ''));
+            if ($title !== '') {
+                $cardCaptionParts[] = $title;
+            } elseif ($pairBadge !== '') {
+                $cardCaptionParts[] = $pairBadge;
+            }
+
+            $tagline = trim((string) ($card['tagline'] ?? ''));
+            if ($tagline !== '') {
+                $cardCaptionParts[] = $tagline;
+            }
+
+            $summary = trim((string) ($card['summary'] ?? ''));
+            if ($summary !== '') {
+                $cardCaptionParts[] = $summary;
+            }
+
+            $suitableFor = trim((string) ($card['suitable_for'] ?? ''));
+            if ($suitableFor !== '') {
+                $cardCaptionParts[] = 'เหมาะสำหรับ: ' . $suitableFor;
+            }
+
+            $cardCaptionParts[] = 'ดูเบอร์ว่างพร้อมจองในบทความนี้: ' . $articleUrl;
+
+            $appendPhoto($imagePath, implode("\n\n", $cardCaptionParts));
+        }
+
+        return $photos;
+    }
+
+    /**
+     * Upload unpublished photos to /{page_id}/photos then publish a single multi-photo post to /{page_id}/feed.
+     *
+     * @param  array<int, array{storage_path: ?string, url: string, caption: string}>  $photos
+     */
+    private function postMultiPhotoArticle(
+        Article $article,
+        string $pageId,
+        string $accessToken,
+        string $articleUrl,
+        array $photos
+    ): array {
+        $photosUrl = "https://graph.facebook.com/v19.0/{$pageId}/photos";
+        $feedUrl = "https://graph.facebook.com/v19.0/{$pageId}/feed";
+        $disk = Storage::disk('public');
+
+        try {
+            $uploadedMediaIds = [];
+
+            foreach ($photos as $index => $photo) {
+                $storagePath = $photo['storage_path'];
+                $caption = $photo['caption'];
+
+                if ($storagePath !== null && $disk->exists($storagePath)) {
+                    $binary = $disk->get($storagePath);
+                    $filename = basename($storagePath) ?: ('photo_' . ($index + 1) . '.jpg');
+
+                    $photoResponse = Http::attach('source', $binary, $filename)->post($photosUrl, [
+                        'published' => 'false',
+                        'caption' => $caption,
+                        'access_token' => $accessToken,
+                    ]);
+                } else {
+                    $photoResponse = Http::asForm()->post($photosUrl, [
+                        'url' => $photo['url'],
+                        'published' => 'false',
+                        'caption' => $caption,
+                        'access_token' => $accessToken,
+                    ]);
+                }
+
+                $photoId = trim((string) $photoResponse->json('id', ''));
+                if (! $photoResponse->successful() || $photoId === '') {
+                    $fbError = $photoResponse->json('error')['message'] ?? 'Unknown FB Photo Upload Error';
+                    Log::error("FB Multi-Photo upload error on photo #" . ($index + 1) . " for article [{$article->id}]: {$fbError}");
+
+                    return ['success' => false, 'error' => 'Facebook Photo Upload Error: ' . $fbError];
+                }
+
+                $uploadedMediaIds[] = $photoId;
+            }
+
+            $feedPayload = [
+                'message' => $this->buildMultiCardMessage($article, $articleUrl),
+                'access_token' => $accessToken,
+            ];
+
+            foreach ($uploadedMediaIds as $index => $mediaId) {
+                $feedPayload["attached_media[{$index}]"] = json_encode(['media_fbid' => $mediaId]);
+            }
+
+            $feedResponse = Http::asForm()->post($feedUrl, $feedPayload);
+
+            if ($feedResponse->successful()) {
+                Log::info("Successfully posted multi-photo story ({$article->id}, " . count($uploadedMediaIds) . " photos) to Facebook Page. FB Post ID: " . $feedResponse->json('id'));
+
+                return [
+                    'success' => true,
+                    'id' => $feedResponse->json('id'),
+                    'post_type' => 'multi_photo',
+                    'photo_count' => count($uploadedMediaIds),
+                ];
+            }
+
+            $fbError = $feedResponse->json('error')['message'] ?? 'Unknown FB API Error';
+            Log::error("FB Multi-Photo Feed Publish API error: " . $fbError);
+
+            return ['success' => false, 'error' => 'Facebook API Error: ' . $fbError];
+        } catch (\Throwable $e) {
+            Log::error("FB Multi-Photo Post exception: " . $e->getMessage());
+
+            return ['success' => false, 'error' => 'System Exception: ' . $e->getMessage()];
+        }
+    }
+
+    private function buildMultiCardMessage(Article $article, string $articleUrl): string
+    {
+        $parts = [];
+        $parts[] = trim((string) $article->title);
+
+        $excerpt = trim(strip_tags((string) ($article->excerpt ?? '')));
+        if ($excerpt !== '') {
+            $parts[] = $excerpt;
+        }
+
+        $cards = Article::normalizeCardSections($article->card_sections) ?? [];
+        $cardLines = [];
+        foreach (array_slice($cards, 0, self::MAX_MULTI_PHOTO_COUNT) as $card) {
+            $title = trim((string) ($card['title'] ?? ''));
+            if ($title !== '') {
+                $cardLines[] = '- ' . $title;
+            }
+        }
+        if ($cardLines !== []) {
+            $parts[] = implode("\n", $cardLines);
+        }
+
+        $parts[] = "อ่านบทความเต็มและเลือกดูเบอร์ว่างพร้อมจองได้ที่:\n" . $articleUrl;
+
+        return implode("\n\n", $parts);
     }
 
     private function isLotteryArticle(Article $article): bool

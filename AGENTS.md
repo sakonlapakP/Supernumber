@@ -72,7 +72,7 @@
 2. **สร้างรูปภาพจริง** โดยนำ `landscape_prompt` และ `square_prompt` ไปเจนรูปจริงผ่าน `image-generator` (ห้ามหยุดแค่เขียน prompt)
 3. **ประกอบรูปลงกรอบ Template** (เลือกตามที่ผู้ใช้ระบุ):
    - **`กรอบเต็ม` (`Classic`)** — ใช้กรอบทึบสีน้ำตาลเข้มหนาด้านนอก ผ่าน `php scripts/compose_article_image.php` (16:9 ใช้ `public/images/landscape article template.PNG`, 1:1 ใช้ `public/images/squae article template.PNG`)
-   - **`กรอบบาง` (`Minimal`)** — ภาพเต็มเฟรม (Full-bleed) + เส้นกรอบทองบางๆ ด้านใน + โลโก้ `[S] SUPERNUMBER` ด้านบน + Footer โปร่ง (`SUPERNUMBER.CO.TH` และช่องทางติดต่อ) ด้านล่าง (สไตล์ *มกรา พารวย* / *คริสต์มาส*) ใช้ฟอนต์ `Kanit` / `Cinzel` จาก `public/fonts/`
+   - **`กรอบบาง` (`Minimal`)** — ภาพเต็มเฟรม (Full-bleed) + เส้นกรอบทองบางๆ ด้านใน + โลโก้ `[S] SUPERNUMBER` ด้านบน + Footer โปร่ง (`SUPERNUMBER.CO.TH` และช่องทางติดต่อ) ด้านล่าง (สไตล์ *มกรา พารวย* / *คริสต์มาส*) **ใช้ฟอนต์ `Kanit` จาก `public/fonts/` ทั้งภาพ** (รวมถึง `[S]`, `SUPERNUMBER`, และ `SUPERNUMBER.CO.TH` ห้ามใช้ `Cinzel` หรือฟอนต์มีเชิง)
 4. **บันทึกและผูก Path ไว้ในโฟลเดอร์บทความเดียวกันทั้งหมด (Single Source of Truth)**:
    - **เก็บรูปทุกไฟล์ของบทความไว้ที่เดียว:** `storage/app/public/articles/{year}/{slug}/` (เชื่อมกับ `public/storage` ผ่าน symlink แล้ว ไม่ต้องคัดลอกซ้ำและห้ามแยกไปเก็บที่ `public/images/assets/{year}/{slug}/`)
      - รูปต้นฉบับ (raw): `raw-landscape.jpg`, `raw-square.jpg`

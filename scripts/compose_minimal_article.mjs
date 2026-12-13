@@ -83,7 +83,6 @@ const bgUri = toDataUri(bgPath);
 const fontKanit500 = toDataUri(path.join(rootDir, 'public/fonts/Kanit-500.ttf'));
 const fontKanit600 = toDataUri(path.join(rootDir, 'public/fonts/Kanit-600.ttf'));
 const fontKanit700 = toDataUri(path.join(rootDir, 'public/fonts/Kanit-700.ttf'));
-const fontCinzel700 = toDataUri(path.join(rootDir, 'public/fonts/Cinzel-700.ttf'));
 
 const isLandscape = mode === 'landscape';
 
@@ -107,12 +106,6 @@ const html = `<!DOCTYPE html>
   @font-face {
     font-family: 'Kanit';
     src: url('${fontKanit700}') format('truetype');
-    font-weight: 700;
-    font-style: normal;
-  }
-  @font-face {
-    font-family: 'Cinzel';
-    src: url('${fontCinzel700}') format('truetype');
     font-weight: 700;
     font-style: normal;
   }
@@ -213,7 +206,7 @@ const html = `<!DOCTYPE html>
     display: flex;
     align-items: center;
     justify-content: center;
-    font-family: 'Cinzel', serif;
+    font-family: 'Kanit', sans-serif;
     font-size: ${isLandscape ? '24px' : '26px'};
     font-weight: 700;
     color: #f3d58d;
@@ -221,7 +214,7 @@ const html = `<!DOCTYPE html>
   }
 
   .brand-name {
-    font-family: 'Cinzel', serif;
+    font-family: 'Kanit', sans-serif;
     font-size: ${isLandscape ? '15px' : '16px'};
     font-weight: 700;
     letter-spacing: 0.22em;
@@ -290,7 +283,7 @@ const html = `<!DOCTYPE html>
   }
 
   .footer-domain {
-    font-family: 'Cinzel', serif;
+    font-family: 'Kanit', sans-serif;
     font-size: ${isLandscape ? '22px' : '23px'};
     font-weight: 700;
     letter-spacing: 0.18em;

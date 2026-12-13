@@ -305,13 +305,18 @@ class FetchLatestLotteryCommand extends Command
         // Force-reload prizes to avoid stale relation cache after delete+recreate
         $result->load('prizes');
         $squareSvg = $service->generateSquareSvg($result);
-        $landscapeSvg = $service->generateLandscapeSvg($result);
-        
+
         $squareSvgFilename = "{$article->slug}_square.svg";
         $landscapeSvgFilename = "{$article->slug}_landscape.svg";
-        
+        $landscapeFullPath = "{$pathBase}/{$landscapeSvgFilename}";
+
         Storage::disk('public')->put("{$pathBase}/{$squareSvgFilename}", $squareSvg);
-        Storage::disk('public')->put("{$pathBase}/{$landscapeSvgFilename}", $landscapeSvg);
+
+        // Reuse pre-generated landscape cover if it already exists on disk.
+        if (!Storage::disk('public')->exists($landscapeFullPath)) {
+            $landscapeSvg = $service->generateLandscapeSvg($result);
+            Storage::disk('public')->put($landscapeFullPath, $landscapeSvg);
+        }
         
         // 🛡️ Protection: Only set SVG paths if the current path is not already a PNG (manual/premium upload)
         if (!\Illuminate\Support\Str::endsWith((string)$article->cover_image_square_path, '.png')) {

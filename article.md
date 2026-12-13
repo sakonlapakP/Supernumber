@@ -425,6 +425,21 @@ LOTTERY_MSG_LINE_REGULAR_MANUAL=... # LINE message สำหรับบทค�
 
 ---
 
+## บทความวันดี วันที่ 9 เดือน 9 พ.ศ. 2570 (`ninth-day-ninth-month-meaning-of-9`)
+
+- **วันที่สร้าง:** 12 ธันวาคม 2026
+- **ชื่อบทความ (Title):** `วันที่ 9 เดือน 9 รู้จักเลข 9 ดาวเกตุคืออะไร`
+- **วันเวลาเผยแพร่อัตโนมัติ:** `2027-09-09 09:09` (`Asia/Bangkok`) | ประเภท `วันสำคัญ` | `is_published: false`, `is_auto_post: true`
+- **Slug:** `ninth-day-ninth-month-meaning-of-9`
+- **เนื้อหา:** คำอวยพรวันดี 9 เดือน 9 พร้อมเจาะลึกเลข 9 คือ **ดาวเกตุ (พระเกตุ)** ว่าดาวเกตุคืออะไรในโหราศาสตร์ไทย (วิญญาณธาตุ/อากาศธาตุ, ตัวขยายพลัง, สิ่งศักดิ์สิทธิ์คุ้มครอง, ลางสังหรณ์, เทคโนโลยี/ต่างประเทศ) ตารางสรุปคุณสมบัติ และวิธีเสริมพลังดีในวัน 9/9 (ตัดส่วน FAQ ออกตามความต้องการ)
+- **รูปภาพปก (Single Source of Truth ใน `storage/app/public/articles/2027/ninth-day-ninth-month-meaning-of-9/`, กรอบบาง Minimal + ฟอนต์ Kanit เท่านั้น):**
+  - Landscape (`1582×994`): `articles/2027/ninth-day-ninth-month-meaning-of-9/ninth-day-ninth-month-meaning-of-9_cover.png`
+  - Square (`1254×1254`): `articles/2027/ninth-day-ninth-month-meaning-of-9/ninth-day-ninth-month-meaning-of-9.png`
+- **Seeder / Migration:** `Database\Seeders\NinthDayNinthMonth2570ArticleSeeder` และ `database/migrations/2026_12_12_064000_seed_ninth_day_ninth_month_2570_article.php`
+- **Feature Test:** `tests/Feature/NinthDayNinthMonth2570ArticleSeederTest.php`
+
+---
+
 ## มาตรฐานความยาวและโครงสร้างบทความ SEO (Evergreen / สาระตัวเลข)
 
 เพื่อให้บทความสามารถแข่งขันติดหน้าแรก Google และรองรับ Featured Snippet ได้จริง บทความประเภท **Evergreen** หรือบทความแนะนำคู่เลขมงคลต้องมีองค์ประกอบครบดังนี้:
@@ -442,3 +457,10 @@ LOTTERY_MSG_LINE_REGULAR_MANUAL=... # LINE message สำหรับบทค�
   - `meta_description`: 120–155 ตัวอักษร
   - `keywords`: 5 คำหลัก
   - `lsi_keywords`: 10 คำรอง/คำที่เกี่ยวข้อง
+
+---
+
+## มาตรฐานฟอนต์รูปปกบทความ (Template Minimal / กรอบบาง)
+
+- **ใช้ฟอนต์ `Kanit` จาก `public/fonts/` ทั้งภาพ** (ทั้งหัวข้อภาษาไทย, ข้อความรอง, แถบตัวเลข, โลโก้ `[S]`, `SUPERNUMBER` ด้านบน, และ `SUPERNUMBER.CO.TH` + ช่องทางติดต่อด้านล่าง)
+- **ห้ามใช้ `Cinzel` หรือฟอนต์มีเชิง (Serif)** บนรูปปก Template Minimal เพื่อให้สอดคล้องกับสไตล์มาตรฐาน (*มกรา พารวย*, *วันเด็ก*) ทุกบทความ

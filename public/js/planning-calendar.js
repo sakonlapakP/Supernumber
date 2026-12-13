@@ -8,7 +8,7 @@ class PlanningInterface {
     this.csrfToken = el.dataset.csrf || '';
     this.apiBase = el.dataset.apiBase || '/admin/articles/api/plans';
     this.isManager = el.dataset.manager === '1';
-    this.currentView = localStorage.getItem('planning-view') || 'calendar';
+    this.currentView = localStorage.getItem('planning-view-v2') || 'table';
     this.today = this.todayStr();
 
     // Calendar state
@@ -44,10 +44,10 @@ class PlanningInterface {
   // ─── View Switching ────────────────────────────────────────────────────────
 
   switchView(view, save = true) {
-    const valid = ['calendar', 'timeline', 'table'];
-    if (!valid.includes(view)) view = 'calendar';
+    const valid = ['calendar', 'table'];
+    if (!valid.includes(view)) view = 'table';
     this.currentView = view;
-    if (save) localStorage.setItem('planning-view', view);
+    if (save) localStorage.setItem('planning-view-v2', view);
 
     // Update tab active states
     this.el.querySelectorAll('.view-tab').forEach(tab => {
@@ -61,7 +61,6 @@ class PlanningInterface {
 
     // Load data for the newly active view
     if (view === 'calendar') this.loadCalendar();
-    else if (view === 'timeline') this.loadTimeline();
   }
 
   bindViewToggle() {
@@ -144,11 +143,9 @@ class PlanningInterface {
     if (!summaryEl) return;
 
     const parts = [];
-    if (counts.done)       parts.push(`<span class="cal-summary-badge cal-summary-badge--done">✅ ${counts.done} เสร็จ</span>`);
-    if (counts.in_progress) parts.push(`<span class="cal-summary-badge cal-summary-badge--progress">📝 ${counts.in_progress} กำลังทำ</span>`);
-    if (counts.todo)       parts.push(`<span class="cal-summary-badge cal-summary-badge--todo">⭕ ${counts.todo} วางแผน</span>`);
-    if (counts.blocked)    parts.push(`<span class="cal-summary-badge cal-summary-badge--blocked">🔴 ${counts.blocked} ติดขัด</span>`);
-    if (counts.overdue)    parts.push(`<span class="cal-summary-badge cal-summary-badge--overdue">⚠️ ${counts.overdue} เกินกำหนด</span>`);
+    if (counts.done)    parts.push(`<span class="cal-summary-badge cal-summary-badge--done">${counts.done} มีบทความแล้ว</span>`);
+    if (counts.todo)    parts.push(`<span class="cal-summary-badge cal-summary-badge--todo">${counts.todo} วางแผน</span>`);
+    if (counts.overdue) parts.push(`<span class="cal-summary-badge cal-summary-badge--overdue">${counts.overdue} เลยกำหนด</span>`);
     if (parts.length === 0) parts.push('<span class="cal-summary-badge cal-summary-badge--todo">ไม่มีแผนเดือนนี้</span>');
 
     summaryEl.innerHTML = parts.join('');
@@ -296,11 +293,9 @@ class PlanningInterface {
       end.setDate(end.getDate() + 6);
 
       const badges = [
-        counts.done       ? `<span class="tl-badge tl-badge--done">✅ ${counts.done}</span>` : '',
-        counts.in_progress ? `<span class="tl-badge tl-badge--progress">📝 ${counts.in_progress}</span>` : '',
-        counts.todo       ? `<span class="tl-badge tl-badge--todo">⭕ ${counts.todo}</span>` : '',
-        counts.blocked    ? `<span class="tl-badge tl-badge--blocked">🔴 ${counts.blocked}</span>` : '',
-        counts.overdue    ? `<span class="tl-badge tl-badge--overdue">⚠️ ${counts.overdue}</span>` : '',
+        counts.done    ? `<span class="tl-badge tl-badge--done">เสร็จ ${counts.done}</span>` : '',
+        counts.todo    ? `<span class="tl-badge tl-badge--todo">วางแผน ${counts.todo}</span>` : '',
+        counts.overdue ? `<span class="tl-badge tl-badge--overdue">เลยกำหนด ${counts.overdue}</span>` : '',
       ].filter(Boolean).join('');
 
       return `
@@ -465,11 +460,8 @@ class PlanningInterface {
     this.closeActiveDropdown();
 
     const statuses = [
-      { value: 'todo',        label: '⭕ วางแผน',    color: '#94a3b8' },
-      { value: 'in_progress', label: '📝 กำลังทำ',    color: '#f59e0b' },
-      { value: 'done',        label: '✅ เสร็จแล้ว',  color: '#10b981' },
-      { value: 'blocked',     label: '🔴 ติดขัด',     color: '#ef4444' },
-      { value: 'cancelled',   label: '❌ ยกเลิก',     color: '#6b7280' },
+      { value: 'todo', label: 'วางแผน',       color: '#94a3b8' },
+      { value: 'done', label: 'มีบทความแล้ว', color: '#10b981' },
     ];
 
     const dropdown = document.createElement('div');
@@ -547,32 +539,67 @@ class PlanningInterface {
   // ─── Table View Filter ─────────────────────────────────────────────────────
 
   bindTableFilter() {
+    const searchInput = this.el.querySelector('#article-search');
     const statusFilter = this.el.querySelector('#table-status-filter');
     const typeFilter = this.el.querySelector('#table-type-filter');
+    const monthFilter = document.getElementById('unified-month-filter');
+    const emptyRow = this.el.querySelector('#articles-empty-row');
+    const countDisplay = this.el.querySelector('.article-admin-toolbar__count');
+    const allRows = [...this.el.querySelectorAll('.plan-item-row')];
 
     const applyTableFilter = () => {
+      const searchQuery = (searchInput?.value || '').toLowerCase().trim();
       const selectedStatus = statusFilter?.value || '';
       const selectedType = typeFilter?.value || '';
+      const selectedMonth = monthFilter?.value || '';
 
-      this.el.querySelectorAll('.plan-item-row').forEach(row => {
+      let visibleCount = 0;
+      allRows.forEach(row => {
+        const hasArticle = row.dataset.hasArticle === '1';
+        const isUndated = row.dataset.undated === '1';
         const rowStatus = row.dataset.status || '';
+        const rowPlanStatus = row.dataset.planStatus || '';
         const rowType = row.dataset.type || '';
-        const statusMatch = !selectedStatus || rowStatus === selectedStatus;
+        const rowMonth = row.dataset.month || '';
+        const haystack = row.dataset.search || '';
+
+        let statusMatch = true;
+        if (selectedStatus === 'has_article') {
+          statusMatch = hasArticle;
+        } else if (selectedStatus === 'plan_only') {
+          statusMatch = !hasArticle;
+        } else if (selectedStatus) {
+          statusMatch = rowStatus === selectedStatus || (!hasArticle && rowPlanStatus === selectedStatus);
+        }
+
         const typeMatch = !selectedType || rowType === selectedType;
-        row.style.display = statusMatch && typeMatch ? '' : 'none';
+        const searchMatch = !searchQuery || haystack.includes(searchQuery);
+        const monthMatch = !selectedMonth || rowMonth === selectedMonth || (isUndated && searchQuery !== '');
+
+        const show = statusMatch && typeMatch && searchMatch && monthMatch;
+        row.style.display = show ? '' : 'none';
+        if (show) visibleCount++;
       });
 
       // Show/hide month dividers based on visible rows
       this.el.querySelectorAll('.month-divider').forEach(divider => {
         const month = divider.dataset.monthDivider;
-        const hasVisible = [...this.el.querySelectorAll(`.plan-item-row[data-month="${month}"]`)]
-          .some(row => row.style.display !== 'none');
+        const hasVisible = allRows.some(row => row.dataset.month === month && row.style.display !== 'none');
         divider.style.display = hasVisible ? '' : 'none';
       });
+
+      if (emptyRow) {
+        emptyRow.style.display = (visibleCount === 0 && allRows.length > 0) ? '' : 'none';
+      }
+      if (countDisplay) {
+        countDisplay.textContent = `แสดง ${visibleCount} จากทั้งหมด ${allRows.length} รายการ`;
+      }
     };
 
+    searchInput?.addEventListener('input', applyTableFilter);
     statusFilter?.addEventListener('change', applyTableFilter);
     typeFilter?.addEventListener('change', applyTableFilter);
+    applyTableFilter();
   }
 
   // ─── Keyboard Shortcuts ────────────────────────────────────────────────────
@@ -646,26 +673,22 @@ class PlanningInterface {
   }
 
   effectiveStatus(plan) {
-    // Treat as done when a published article exists (linked or matched by date)
-    if (plan.is_article_ready || (plan.article && plan.article.is_published)) {
+    // Treat as done when an article exists or explicitly marked done
+    if (plan.is_article_ready || plan.article || plan.status === 'done') {
       return 'done';
     }
-    if (plan.publish_date < this.today &&
-        plan.status !== 'done' && plan.status !== 'cancelled') {
+    if (plan.publish_date < this.today) {
       return 'overdue';
     }
-    return plan.status || 'todo';
+    return 'todo';
   }
 
   statusLabel(status) {
     return {
-      todo: '⭕ วางแผน',
-      in_progress: '📝 กำลังทำ',
-      done: '✅ เสร็จ',
-      blocked: '🔴 ติดขัด',
-      cancelled: '❌ ยกเลิก',
-      overdue: '⚠️ เลยกำหนด',
-    }[status] || status;
+      todo: 'วางแผน',
+      done: 'มีบทความแล้ว',
+      overdue: 'เลยกำหนด',
+    }[status] || 'วางแผน';
   }
 
   prevMonth() {

@@ -346,6 +346,132 @@ class PublicController extends Controller
     }
 
     /**
+     * Preview layout prototype (Option 1): Visual section cards + live available numbers per pair.
+     */
+    public function previewLoveNumberPairs()
+    {
+        $hero = [
+            'kicker' => 'Supernumber Visual Guide',
+            'title' => 'จับคู่เลขความรักให้สมหวัง ทั้งเสน่ห์ ความเข้าใจ และการเงินที่มั่นคง',
+            'subtitle' => 'ตัวอย่างบทความรูปแบบที่ 1 ที่แยกแต่ละคู่เลขออกเป็นบล็อกภาพประกอบสะอาดตา พร้อมคำอธิบายความหมายและดึงเบอร์ว่างจริงจากระบบมาแสดงใต้แต่ละหัวข้อทันที',
+            'image' => asset('storage/articles/preview/love-number-pairs/hero.jpg'),
+            'image_alt' => 'จับคู่เลขความรักและการเงินให้สมหวัง',
+        ];
+
+        $sectionConfigs = [
+            [
+                'id' => 'pair-36-24',
+                'pair_badge' => '36 + 24',
+                'title' => '36 + 24 สมหวังดั่งใจ เสน่ห์แรงและมีคนรักเอ็นดู',
+                'tagline' => 'คู่เลขสายโรแมนติก ผสานแรงดึงดูดเข้ากับความอ่อนโยน',
+                'summary' => 'เลข 36 เสริมเสน่ห์ที่ชวนหลงใหลและโอกาสดีด้านการเงิน เมื่อจับคู่กับเลข 24 ซึ่งเป็นเลขเมตตามหานิยม พูดจาอ่อนหวานและเข้าใจความรู้สึกคนรอบข้าง จึงช่วยให้ความรักราบรื่น สมหวัง และมีคนคอยสนับสนุนทั้งเรื่องหัวใจและชีวิตประจำวัน',
+                'highlights' => [
+                    'เพิ่มแรงดึงดูดและเสน่ห์เฉพาะตัว ให้คนรอบข้างรู้สึกประทับใจตั้งแต่แรกพบ',
+                    'สื่อสารกันด้วยความอ่อนโยน ลดแรงปะทะ และเปิดใจรับฟังกันมากขึ้น',
+                    'ส่งเสริมให้ผู้ใหญ่เอ็นดู ได้รับความช่วยเหลือและโอกาสดีๆ อย่างต่อเนื่อง',
+                ],
+                'suitable_for' => 'คนโสดที่อยากเปิดรับความรักคุณภาพ หรือคนมีคู่ที่อยากเติมความหวานให้ความสัมพันธ์กลับมาอบอุ่น',
+                'image' => asset('storage/articles/preview/love-number-pairs/pair-36-24.jpg'),
+                'image_alt' => 'คู่เลขมงคลความรัก 36 และ 24 สมหวังดั่งใจ',
+                'primary_pairs' => ['36', '24'],
+                'fallback_pairs' => ['36', '63', '24', '42'],
+                'more_query' => '36',
+            ],
+            [
+                'id' => 'pair-42-65',
+                'pair_badge' => '42 + 65',
+                'title' => '42 + 65 ปังแบบตัวแม่ เสน่ห์นำโชค รักดีแถมการเงินเด่น',
+                'tagline' => 'คู่เลขยอดนิยมสำหรับสายรักมั่นคงและต้องการความมั่งคั่งควบคู่กัน',
+                'summary' => 'เลข 42 เป็นพลังแห่งคำพูดที่เป็นมิตร มีเสน่ห์น่าคบหาและเข้ากับคนง่าย ผสานกับเลข 65 คู่ทรัพย์คู่ปัญญาที่ช่วยจัดสมดุลอารมณ์และการเงินอย่างลงตัว ทำให้ทั้งความรักและการงานเดินหน้าไปพร้อมกันได้อย่างสง่างาม',
+                'highlights' => [
+                    'เสริมบุคลิกให้น่าเชื่อถือ อ่อนโยนแต่มั่นใจ ดึงดูดคู่ครองที่มีวุฒิภาวะ',
+                    'ช่วยเรื่องโชคลาภ การเจรจาค้าขาย และการหมุนเวียนทางการเงินให้คล่องตัว',
+                    'สร้างสมดุลระหว่างเหตุผลกับความรู้สึก ทำให้ความสัมพันธ์เติบโตอย่างมั่นคง',
+                ],
+                'suitable_for' => 'เจ้าของธุรกิจ พนักงานสายเจรจา หรือคนที่อยากได้เบอร์เดียวครบทั้งความรักที่ดีและการเงินที่แข็งแรง',
+                'image' => asset('storage/articles/preview/love-number-pairs/pair-42-65.jpg'),
+                'image_alt' => 'คู่เลขมงคลความรักและการเงิน 42 และ 65 ปังแบบตัวแม่',
+                'primary_pairs' => ['42', '65'],
+                'fallback_pairs' => ['42', '24', '65', '56'],
+                'more_query' => '65',
+            ],
+            [
+                'id' => 'pair-44-63',
+                'pair_badge' => '44 + 63',
+                'title' => '44 + 63 ราบรื่นไม่สะดุด คุยกันเข้าใจ รักยืนยาว',
+                'tagline' => 'คู่เลขสายสื่อสารละมุน คลายความเข้าใจผิดและเติมพลังบวกให้คู่รัก',
+                'summary' => 'เลข 44 เด่นด้านการสื่อสารที่ลื่นไหล ช่างพูดช่างเจรจาและปรับตัวเก่ง เมื่ออยู่ร่วมกับเลข 63 ที่เปี่ยมด้วยเสน่ห์และความมีชีวิตชีวา จึงช่วยเปลี่ยนบรรยากาศความสัมพันธ์ให้สดใส คุยกันรู้เรื่อง และก้าวผ่านเรื่องจุกจิกได้ง่ายขึ้น',
+                'highlights' => [
+                    'ช่วยให้การพูดคุยกับคนรักเป็นธรรมชาติ เปิดใจเคลียร์กันได้โดยไม่บานปลาย',
+                    'เสริมความสดใส มีเสน่ห์ในวงสังคม เข้ากับครอบครัวและเพื่อนของอีกฝ่ายได้ดี',
+                    'เหมาะกับงานที่ต้องประสานงานและสร้างสายสัมพันธ์ระยะยาว',
+                ],
+                'suitable_for' => 'คู่รักที่อยากลดปัญหาการสื่อสาร คนทำงานสายบริการ/คอนเนกชัน หรือคนที่อยากให้ความรักสบายใจและยืนยาว',
+                'image' => asset('storage/articles/preview/love-number-pairs/pair-44-63.jpg'),
+                'image_alt' => 'คู่เลขมงคลความรัก 44 และ 63 ราบรื่นไม่สะดุด',
+                'primary_pairs' => ['44', '63'],
+                'fallback_pairs' => ['44', '63', '36'],
+                'more_query' => '63',
+            ],
+        ];
+
+        $usedPhoneIds = [];
+        $sections = [];
+
+        foreach ($sectionConfigs as $config) {
+            $primaryPairs = $config['primary_pairs'];
+            $fallbackPairs = $config['fallback_pairs'];
+
+            $exactQuery = PhoneNumber::query()
+                ->with('package')
+                ->available()
+                ->supportedNetwork()
+                ->when($usedPhoneIds !== [], fn ($query) => $query->whereNotIn('id', $usedPhoneIds));
+
+            foreach ($primaryPairs as $pair) {
+                $exactQuery->where('phone_number', 'like', '___%' . $pair . '%');
+            }
+
+            $matchedNumbers = $exactQuery
+                ->inRandomOrder()
+                ->limit(4)
+                ->get();
+
+            $exactMatchCount = $matchedNumbers->count();
+
+            if ($matchedNumbers->count() < 4) {
+                $excludeIds = array_merge($usedPhoneIds, $matchedNumbers->pluck('id')->all());
+                $remaining = 4 - $matchedNumbers->count();
+
+                $extraNumbers = PhoneNumber::query()
+                    ->with('package')
+                    ->available()
+                    ->supportedNetwork()
+                    ->when($excludeIds !== [], fn ($query) => $query->whereNotIn('id', $excludeIds))
+                    ->where(function ($query) use ($fallbackPairs): void {
+                        foreach ($fallbackPairs as $pair) {
+                            $query->orWhere('phone_number', 'like', '___%' . $pair . '%');
+                        }
+                    })
+                    ->inRandomOrder()
+                    ->limit($remaining)
+                    ->get();
+
+                $matchedNumbers = $matchedNumbers->concat($extraNumbers)->values();
+            }
+
+            $usedPhoneIds = array_merge($usedPhoneIds, $matchedNumbers->pluck('id')->all());
+
+            $sections[] = array_merge($config, [
+                'numbers' => $matchedNumbers,
+                'exact_match_count' => $exactMatchCount,
+            ]);
+        }
+
+        return view('articles.preview-love', compact('hero', 'sections'));
+    }
+
+    /**
      * Store article comment
      */
     public function storeArticleComment(Request $request, string $slug)
