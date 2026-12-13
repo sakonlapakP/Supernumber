@@ -172,7 +172,7 @@ class KhuSomphonArticleSeeder extends Seeder
             'is_auto_post' => true,
             'is_pinned' => false,
             'is_line_broadcasted' => false,
-            'published_at' => Carbon::create(2026, 12, 13, 10, 0, 0, 'Asia/Bangkok')->setTimezone(config('app.timezone')),
+            'published_at' => now(),
         ];
     }
 }
