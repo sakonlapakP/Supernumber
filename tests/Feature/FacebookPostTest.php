@@ -6,6 +6,7 @@ use App\Models\Article;
 use App\Models\User;
 use App\Services\FacebookPagePoster;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
@@ -393,6 +394,76 @@ class FacebookPostTest extends TestCase
             ->assertSessionHas('status_message', 'แชร์ไปที่ Facebook Page สำเร็จ ✅');
 
         Http::assertSentCount(3);
+    }
+
+    public function test_manual_share_sets_notified_at_so_scheduled_auto_post_does_not_post_duplicate(): void
+    {
+        Http::fake([
+            'https://graph.facebook.com' => Http::response(['success' => true], 200),
+            'https://graph.facebook.com/*/feed' => Http::response(['id' => 'fb_manual_once'], 200),
+        ]);
+
+        $manager = User::factory()->create([
+            'username' => 'manager-fb-no-dup',
+            'role' => User::ROLE_MANAGER,
+            'is_active' => true,
+        ]);
+
+        $article = Article::create([
+            'title' => 'No Duplicate Auto Post Test',
+            'slug' => 'no-duplicate-auto-post-test',
+            'excerpt' => 'Excerpt',
+            'content' => '<p>Content</p>',
+            'is_published' => true,
+            'is_auto_post' => true,
+            'published_at' => now()->subMinute(),
+            'notified_at' => null,
+        ]);
+
+        // 1. Admin shares manually first
+        $this->withSession($this->managerSession($manager))
+            ->post(route('admin.articles.share-social', $article), [
+                'confirmation' => 'confirm',
+            ])
+            ->assertRedirect()
+            ->assertSessionHas('status_message', 'แชร์ไปที่ Facebook Page สำเร็จ ✅');
+
+        $article->refresh();
+        $this->assertNotNull($article->notified_at);
+
+        // 2. Scheduled auto-post command runs right after -> must NOT post a second time
+        $this->artisan('articles:publish-scheduled')->assertSuccessful();
+
+        $feedRequests = collect(Http::recorded())
+            ->filter(fn (array $pair): bool => str_contains($pair[0]->url(), '12345/feed'));
+
+        $this->assertCount(1, $feedRequests);
+    }
+
+    public function test_concurrent_facebook_post_for_same_article_is_blocked_by_cache_lock(): void
+    {
+        Http::fake();
+
+        $article = Article::create([
+            'title' => 'Locked Article Test',
+            'slug' => 'locked-article-test',
+            'content' => '<p>Content</p>',
+            'is_published' => true,
+        ]);
+
+        $lock = Cache::lock('fb_post_article_' . $article->id, 60);
+        $this->assertTrue($lock->get());
+
+        try {
+            $poster = new FacebookPagePoster();
+            $result = $poster->postArticle($article);
+
+            $this->assertFalse($result['success']);
+            $this->assertStringContainsString('กำลังถูกแชร์ไป Facebook อยู่แล้ว', $result['error'] ?? '');
+            Http::assertNothingSent();
+        } finally {
+            $lock->release();
+        }
     }
 
     /**

@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\Article;
 use App\Models\LotteryResult;
 use Carbon\Carbon;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
@@ -39,6 +40,24 @@ class FacebookPagePoster
             return ['success' => false, 'error' => 'Missing Facebook Page ID or Access Token in configuration.'];
         }
 
+        $lockKey = 'fb_post_article_' . ($article->id ?? md5((string) $article->slug));
+        $lock = Cache::lock($lockKey, 60);
+
+        if (! $lock->get()) {
+            Log::warning("FB Post skipped because another publish process holds lock [{$lockKey}] for article [{$article->id}].");
+
+            return ['success' => false, 'error' => 'บทความนี้กำลังถูกแชร์ไป Facebook อยู่แล้ว กรุณารอสักครู่แล้วตรวจสอบหน้าเพจก่อนลองใหม่'];
+        }
+
+        try {
+            return $this->publishArticleToFacebook($article, $pageId, $accessToken, $manualImageUrl);
+        } finally {
+            $lock->release();
+        }
+    }
+
+    private function publishArticleToFacebook(Article $article, string $pageId, string $accessToken, ?string $manualImageUrl = null): array
+    {
         $articleUrl = route('articles.show', ['slug' => $article->slug]);
         $isLottery = $this->isLotteryArticle($article);
 

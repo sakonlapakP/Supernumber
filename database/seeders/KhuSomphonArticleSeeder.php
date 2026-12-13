@@ -173,6 +173,7 @@ class KhuSomphonArticleSeeder extends Seeder
             'is_pinned' => false,
             'is_line_broadcasted' => false,
             'published_at' => now(),
+            'notified_at' => now(),
         ];
     }
 }

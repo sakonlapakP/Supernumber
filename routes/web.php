@@ -4652,6 +4652,10 @@ Route::prefix('admin')->name('admin.')->group(function () use (
         $res = app(\App\Services\FacebookPagePoster::class)->postArticle($article, request('manual_image_url'));
         
         if ($res['success']) {
+            if ($article->notified_at === null) {
+                $article->forceFill(['notified_at' => now('Asia/Bangkok')])->save();
+            }
+
             return back()->with('status_message', 'แชร์บทความไปที่ Facebook Page สำเร็จ ✅');
         }
         
@@ -4675,6 +4679,11 @@ Route::prefix('admin')->name('admin.')->group(function () use (
         );
 
         if ($fbResult['success'] ?? false) {
+            $freshArticle = $article->fresh();
+            if ($freshArticle && $freshArticle->notified_at === null) {
+                $freshArticle->forceFill(['notified_at' => now('Asia/Bangkok')])->save();
+            }
+
             return back()->with('status_message', 'แชร์ไปที่ Facebook Page สำเร็จ ✅');
         }
 
