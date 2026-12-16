@@ -9,6 +9,7 @@
 ### 1. ข้อความเฉพาะบทความ (ระดับรายบทความ — ไม่บังคับกรอก)
 เก็บในตาราง `articles`:
 - `fb_post_message` (`text`, nullable, สูงสุด 5,000 ตัวอักษร) — แคปชันโพสต์ Facebook Page
+- `fb_post_type` (`string(20)`, default `'link'`) — รูปแบบการโพสต์ Facebook: `link` (แชร์ลิงก์ URL เป็น Link Post ผ่าน `/feed`) หรือ `photo` (โพสต์รูปปก 1:1 เต็มใบไม่โดนครอปผ่าน `/photos`)
 - `line_broadcast_message` (`text`, nullable, สูงสุด 500 ตัวอักษร) — ข้อความสั้นสำหรับ Broadcast LINE OA (ใช้สำหรับโหมดซิงก์จาก Facebook และความเข้ากันได้กับบทความเก่า)
 - `line_broadcast_bubbles` (`json`, nullable, สูงสุด 5 บอลลูน) — รายการบอลลูนหลายกล่องแบบ LINE OA Manager (`type: text | image`) สำหรับส่งพร้อมกันใน 1 Broadcast
 

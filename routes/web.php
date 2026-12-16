@@ -4627,6 +4627,7 @@ Route::prefix('admin')->name('admin.')->group(function () use (
             'slug' => ['nullable', 'string', 'max:190', 'regex:/^[a-z0-9]+(?:-[a-z0-9]+)*$/'],
             'excerpt' => ['nullable', 'string'],
             'fb_post_message' => ['nullable', 'string', 'max:5000'],
+            'fb_post_type' => ['nullable', 'string', Rule::in(Article::fbPostTypes())],
             'line_broadcast_message' => ['nullable', 'string', 'max:' . Article::LINE_BROADCAST_MAX_LENGTH],
             'line_broadcast_bubbles' => ['nullable', 'array', 'max:' . Article::LINE_BROADCAST_MAX_BUBBLES],
             'line_broadcast_bubbles.*.type' => ['nullable', 'string', Rule::in(['text', 'image'])],
@@ -4782,6 +4783,10 @@ Route::prefix('admin')->name('admin.')->group(function () use (
                 $articleData['fb_post_message'] = trim((string) ($data['fb_post_message'] ?? '')) ?: null;
             }
 
+            if ($articleColumnExists('fb_post_type')) {
+                $articleData['fb_post_type'] = Article::normalizeFbPostType($data['fb_post_type'] ?? null);
+            }
+
             if ($articleColumnExists('line_broadcast_message')) {
                 $articleData['line_broadcast_message'] = trim((string) ($data['line_broadcast_message'] ?? '')) ?: null;
             }
@@ -4928,6 +4933,7 @@ Route::prefix('admin')->name('admin.')->group(function () use (
             ],
             'excerpt' => ['nullable', 'string'],
             'fb_post_message' => ['nullable', 'string', 'max:5000'],
+            'fb_post_type' => ['nullable', 'string', Rule::in(Article::fbPostTypes())],
             'line_broadcast_message' => ['nullable', 'string', 'max:' . Article::LINE_BROADCAST_MAX_LENGTH],
             'line_broadcast_bubbles' => ['nullable', 'array', 'max:' . Article::LINE_BROADCAST_MAX_BUBBLES],
             'line_broadcast_bubbles.*.type' => ['nullable', 'string', Rule::in(['text', 'image'])],
@@ -5118,6 +5124,10 @@ Route::prefix('admin')->name('admin.')->group(function () use (
 
             if ($articleColumnExists('fb_post_message')) {
                 $articleData['fb_post_message'] = trim((string) ($data['fb_post_message'] ?? '')) ?: null;
+            }
+
+            if ($articleColumnExists('fb_post_type')) {
+                $articleData['fb_post_type'] = Article::normalizeFbPostType($data['fb_post_type'] ?? null);
             }
 
             if ($articleColumnExists('line_broadcast_message')) {

@@ -1,6 +1,7 @@
 @php
   $socialArticle = $article ?? null;
   $fbPostMessage = old('fb_post_message', $socialArticle?->fb_post_message ?? '');
+  $fbPostType = \App\Models\Article::normalizeFbPostType(old('fb_post_type', $socialArticle?->fb_post_type ?? \App\Models\Article::FB_POST_TYPE_LINK));
   $lineBroadcastMessage = old('line_broadcast_message', $socialArticle?->line_broadcast_message ?? '');
   $savedLineBubbles = old('line_broadcast_bubbles', $socialArticle?->line_broadcast_bubbles ?? null);
   $normalizedLineBubbles = \App\Models\Article::normalizeLineBroadcastBubbles(is_array($savedLineBubbles) ? $savedLineBubbles : null);
@@ -74,10 +75,12 @@
       ? asset('storage/' . ltrim($coverLandscapePath, '/'))
       : ($coverFallbackPath !== '' ? asset('storage/' . ltrim($coverFallbackPath, '/')) : '');
 
-  // Exact Facebook image preview matching show.blade.php (og:image) and FacebookPagePoster (multi-photo)
+  // Exact Facebook image preview matching show.blade.php (og:image) and FacebookPagePoster (multi-photo / photo / link)
   $isLotteryPreview = \App\Models\LotteryResult::isLotterySlug((string) ($previewArticle->slug ?? ''));
   $isMultiCardPreview = ! $isLotteryPreview && $previewArticle->isMultiCard();
-  $fbPreviewModeLabel = 'Link Post · รูปปก 1:1';
+  $fbPreviewModeLabel = $fbPostType === \App\Models\Article::FB_POST_TYPE_PHOTO
+      ? 'Photo Post · รูปเต็มใบ 1:1'
+      : 'Link Post · รูปปก 1:1';
   $fbPreviewImages = [];
   $fbUsesFallbackBanner = false;
 
@@ -901,6 +904,43 @@
     </div>
 
     <div class="social-card__body">
+      <input type="hidden" id="fb_post_type" name="fb_post_type" value="{{ $fbPostType }}" />
+
+      <div style="margin-bottom: 16px; padding-bottom: 14px; border-bottom: 1px dashed #dbeafe;">
+        <div class="social-output-label" style="margin-bottom: 8px;">
+          <span>รูปแบบการโพสต์บน Facebook</span>
+        </div>
+        <div class="social-mode-bar" role="radiogroup" aria-label="เลือกรูปแบบการโพสต์ Facebook">
+          <button
+            type="button"
+            role="radio"
+            aria-checked="{{ $fbPostType === 'link' ? 'true' : 'false' }}"
+            class="social-mode-btn {{ $fbPostType === 'link' ? 'is-active' : '' }}"
+            data-fb-post-type-btn="link"
+          >
+            <span class="social-mode-btn__dot" aria-hidden="true"></span>
+            <span>แชร์ลิงก์ URL (Link Post)</span>
+          </button>
+          <button
+            type="button"
+            role="radio"
+            aria-checked="{{ $fbPostType === 'photo' ? 'true' : 'false' }}"
+            class="social-mode-btn {{ $fbPostType === 'photo' ? 'is-active' : '' }}"
+            data-fb-post-type-btn="photo"
+          >
+            <span class="social-mode-btn__dot" aria-hidden="true"></span>
+            <span>โพสต์รูปภาพเต็มใบ (Photo Post)</span>
+          </button>
+        </div>
+        <p id="fb_post_type_hint" class="social-helper-note" style="margin-top: 6px;">
+          @if($fbPostType === 'photo')
+            โพสต์เป็นรูปภาพเต็มใบ 1:1 (ไม่โดนครอปหัว-ท้าย ไม่มีกรอบลิงก์เว็บด้านล่าง)
+          @else
+            แชร์เป็นลิงก์บทความ (แสดงกรอบ SUPERNUMBER.CO.TH กดที่รูปแล้วเข้าเว็บได้ทันที)
+          @endif
+        </p>
+      </div>
+
       <div class="social-mode-row">
         <div class="social-mode-bar" role="radiogroup" aria-label="เลือกวิธีส่งข้อความ Facebook">
           <button type="button" role="radio" aria-checked="{{ $fbInitialMode === 'template' ? 'true' : 'false' }}" class="social-mode-btn {{ $fbInitialMode === 'template' ? 'is-active' : '' }}" data-fb-mode-btn="template">
@@ -1177,6 +1217,9 @@
     const landPathInput = document.getElementById('land_path');
 
     const fbCard = document.querySelector('[data-fb-card]');
+    const fbPostTypeInput = document.getElementById('fb_post_type');
+    const fbPostTypeBtns = Array.from(document.querySelectorAll('[data-fb-post-type-btn]'));
+    const fbPostTypeHint = document.getElementById('fb_post_type_hint');
     const fbModeBtns = Array.from(document.querySelectorAll('[data-fb-mode-btn]'));
     const fbTemplateView = document.getElementById('fb_mode_template_view');
     const fbCustomView = document.getElementById('fb_mode_custom_view');
@@ -1253,6 +1296,7 @@
     const maxBubbles = Number(lineCard?.dataset.lineMaxBubbles || 5);
 
     let fbMode = fbCard?.dataset.fbInitialMode || 'template';
+    let fbPostType = fbPostTypeInput?.value || 'link';
     let lineMode = lineCard?.dataset.lineInitialMode || 'template';
     let fbCustomDraft = fbTextarea?.value || '';
     let bubbles = @json($initialLineBubblesForJs);
@@ -1702,11 +1746,35 @@
       if (fbFillBtn) fbFillBtn.style.display = fbMode === 'custom' ? '' : 'none';
       if (fbEditLink) fbEditLink.style.display = fbMode === 'template' ? '' : 'none';
 
+      fbPostTypeBtns.forEach((btn) => {
+        const active = btn.dataset.fbPostTypeBtn === fbPostType;
+        btn.classList.toggle('is-active', active);
+        btn.setAttribute('aria-checked', active ? 'true' : 'false');
+      });
+      if (fbPostTypeInput) fbPostTypeInput.value = fbPostType;
+      if (fbPostTypeHint) {
+        fbPostTypeHint.textContent = fbPostType === 'photo'
+          ? 'โพสต์เป็นรูปภาพเต็มใบ 1:1 (ไม่โดนครอปหัว-ท้าย ไม่มีกรอบลิงก์เว็บด้านล่าง)'
+          : 'แชร์เป็นลิงก์บทความ (แสดงกรอบ SUPERNUMBER.CO.TH กดที่รูปแล้วเข้าเว็บได้ทันที)';
+      }
+
+      const previewType = fbMediaPreviewStrip?.dataset.fbPreviewType || 'standard';
+      if (fbMediaPreviewTitle && previewType !== 'multi_card') {
+        if (fbPostType === 'photo') {
+          fbMediaPreviewTitle.textContent = 'รูปที่จะแสดงบน Facebook (Photo Post · รูปเต็มใบ 1:1 ไม่โดนครอป)';
+        } else {
+          fbMediaPreviewTitle.textContent = previewType === 'lottery'
+            ? 'รูปที่จะแสดงบน Facebook (Link Post · รูปปก 16:9)'
+            : 'รูปที่จะแสดงบน Facebook (Link Post · รูปปก 1:1)';
+        }
+      }
+
+      const typeLabel = fbPostType === 'photo' ? 'Photo Post' : 'Link Post';
       const customLen = countChars((fbTextarea?.value || '').trim());
       if (fbActivePill) {
-        if (fbMode === 'custom' && customLen > 0) fbActivePill.textContent = 'จะส่ง: ข้อความที่เขียนเอง';
-        else if (fbMode === 'custom') fbActivePill.textContent = 'จะส่ง: Template กลาง (ยังไม่ได้พิมพ์ข้อความ)';
-        else fbActivePill.textContent = 'จะส่ง: Template กลาง';
+        if (fbMode === 'custom' && customLen > 0) fbActivePill.textContent = `จะส่ง: ${typeLabel} · ข้อความที่เขียนเอง`;
+        else if (fbMode === 'custom') fbActivePill.textContent = `จะส่ง: ${typeLabel} · Template กลาง (ยังไม่ได้พิมพ์)`;
+        else fbActivePill.textContent = `จะส่ง: ${typeLabel} · Template กลาง`;
       }
       if (fbOutputHeading) {
         fbOutputHeading.textContent = fbMode === 'custom'
@@ -1775,6 +1843,16 @@
         renderBubbles();
       }
     };
+
+    // Facebook Post Type Switch (Link vs Photo)
+    fbPostTypeBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const nextType = btn.dataset.fbPostTypeBtn;
+        if (!nextType || nextType === fbPostType) return;
+        fbPostType = nextType;
+        refreshFbUi();
+      });
+    });
 
     // Facebook Mode Switch
     fbModeBtns.forEach((btn) => {

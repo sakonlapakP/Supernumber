@@ -498,6 +498,56 @@ class ArticleSocialMessagesTest extends TestCase
             ->assertSessionHasErrors('line_broadcast_bubbles.0.text');
     }
 
+    public function test_admin_can_choose_facebook_photo_post_and_poster_uploads_to_photos_endpoint(): void
+    {
+        Storage::fake('public');
+        Storage::disk('public')->put('articles/2026/fb-photo-mode/cover.png', 'png-binary');
+
+        Http::fake([
+            'https://graph.facebook.com/*/photos' => Http::response(['id' => 'photo_1', 'post_id' => 'page_photo_999'], 200),
+            'https://graph.facebook.com/*/feed' => Http::response(['id' => 'should_not_use_feed'], 200),
+        ]);
+
+        $manager = $this->createManager();
+
+        $this->withSession($this->managerSession($manager))
+            ->post(route('admin.articles.store'), [
+                'layout_type' => Article::LAYOUT_STANDARD,
+                'title' => 'บทความโพสต์รูปเต็มใบ',
+                'slug' => 'fb-photo-mode',
+                'fb_post_type' => Article::FB_POST_TYPE_PHOTO,
+                'fb_post_message' => 'ข้อความถวายความอาลัยพร้อมรูป 1:1 เต็มใบ',
+                'content' => '<p>เนื้อหา</p>',
+                'is_published' => '1',
+                'is_auto_post' => '1',
+            ])
+            ->assertRedirect(route('admin.articles'));
+
+        $article = Article::query()->where('slug', 'fb-photo-mode')->firstOrFail();
+        $article->update(['cover_image_square_path' => 'articles/2026/fb-photo-mode/cover.png']);
+
+        $this->assertSame(Article::FB_POST_TYPE_PHOTO, $article->fb_post_type);
+
+        $this->withSession($this->managerSession($manager))
+            ->get(route('admin.articles.edit', $article))
+            ->assertOk()
+            ->assertSee('name="fb_post_type" value="photo"', false)
+            ->assertSee('data-fb-post-type-btn="photo"', false);
+
+        $result = app(FacebookPagePoster::class)->postArticle($article->fresh());
+
+        $this->assertTrue($result['success']);
+        $this->assertSame('photo', $result['post_type'] ?? null);
+        $this->assertSame('page_photo_999', $result['id'] ?? null);
+
+        Http::assertSent(function ($request) {
+            return str_contains($request->url(), '12345/photos')
+                && $request->isMultipart()
+                && str_contains($request->body(), 'ข้อความถวายความอาลัยพร้อมรูป 1:1 เต็มใบ');
+        });
+        Http::assertNotSent(fn ($request) => str_contains($request->url(), '12345/feed'));
+    }
+
     private function createManager(): User
     {
         return User::factory()->create([

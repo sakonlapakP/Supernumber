@@ -85,6 +85,11 @@ class QueenMotherRemembranceArticleSeeder extends Seeder
      */
     public static function articlePayload(?int $authorUserId = null): array
     {
+        $publishedAt = Carbon::create(2026, 12, 16, 9, 49, 0, 'Asia/Bangkok')->setTimezone(config('app.timezone'));
+        $alreadyPastSchedule = Carbon::now('Asia/Bangkok')->greaterThanOrEqualTo(
+            Carbon::create(2026, 12, 16, 9, 49, 0, 'Asia/Bangkok')
+        );
+
         return [
             'title' => 'สถิตในดวงใจตราบนิจนิรันดร์ น้อมรำลึกในพระมหากรุณาธิคุณ สมเด็จพระบรมราชชนนีพันปีหลวง',
             'slug' => self::SLUG,
@@ -123,12 +128,13 @@ HTML,
             'cover_image_square_path' => self::COVER_SQUARE_PATH,
             'meta_description' => 'น้อมรำลึกในพระมหากรุณาธิคุณอันหาที่สุดมิได้ สมเด็จพระนางเจ้าสิริกิติ์ พระบรมราชินีนาถ พระบรมราชชนนีพันปีหลวง สถิตในดวงใจตราบนิจนิรันดร์',
             'keywords' => 'สถิตในดวงใจตราบนิจนิรันดร์, น้อมรำลึกในพระมหากรุณาธิคุณ, สมเด็จพระบรมราชชนนีพันปีหลวง',
-            'is_published' => false,
+            'is_published' => $alreadyPastSchedule,
             'is_pinned' => false,
             'is_auto_post' => true,
             'is_auto_line_broadcast' => true,
-            'is_line_broadcasted' => false,
-            'published_at' => Carbon::create(2026, 12, 16, 9, 49, 0, 'Asia/Bangkok')->setTimezone(config('app.timezone')),
+            'is_line_broadcasted' => $alreadyPastSchedule,
+            'notified_at' => $alreadyPastSchedule ? $publishedAt : null,
+            'published_at' => $publishedAt,
             'author_user_id' => $authorUserId,
         ];
     }

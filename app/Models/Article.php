@@ -20,6 +20,9 @@ class Article extends Model
     public const LAYOUT_STANDARD = 'standard';
     public const LAYOUT_MULTI_CARD = 'multi_card';
 
+    public const FB_POST_TYPE_LINK = 'link';
+    public const FB_POST_TYPE_PHOTO = 'photo';
+
     public const LINE_BROADCAST_RECOMMENDED_LENGTH = 200;
     public const LINE_BROADCAST_WARNING_LENGTH = 300;
     public const LINE_BROADCAST_MAX_LENGTH = 500;
@@ -33,6 +36,7 @@ class Article extends Model
         'layout_type',
         'excerpt',
         'fb_post_message',
+        'fb_post_type',
         'line_broadcast_message',
         'line_broadcast_bubbles',
         'content',
@@ -661,6 +665,31 @@ class Article extends Model
         }
 
         return $resolved;
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    public static function fbPostTypes(): array
+    {
+        return [
+            self::FB_POST_TYPE_LINK,
+            self::FB_POST_TYPE_PHOTO,
+        ];
+    }
+
+    public static function normalizeFbPostType(?string $postType): string
+    {
+        $normalized = strtolower(trim((string) $postType));
+
+        return in_array($normalized, self::fbPostTypes(), true)
+            ? $normalized
+            : self::FB_POST_TYPE_LINK;
+    }
+
+    public function getResolvedFbPostType(): string
+    {
+        return self::normalizeFbPostType($this->fb_post_type);
     }
 
     /**

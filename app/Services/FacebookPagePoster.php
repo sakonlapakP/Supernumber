@@ -75,6 +75,18 @@ class FacebookPagePoster
         $message = $isLottery
             ? $this->buildLotteryMessage($article, $articleUrl)
             : $this->buildRegularMessage($article, $articleUrl);
+
+        if ($article->getResolvedFbPostType() === Article::FB_POST_TYPE_PHOTO) {
+            $photoSource = $this->resolveSinglePhotoSource($article, $manualImageUrl);
+            if ($photoSource !== null) {
+                Log::info("FB Post Debug: Article {$article->id} - Type: photo - URL: {$articleUrl}");
+
+                return $this->postSinglePhotoArticle($article, $pageId, $accessToken, $message, $photoSource);
+            }
+
+            Log::warning("FB Photo Post fallback to link post because no raster image was found for article [{$article->id}].");
+        }
+
         Log::info("FB Post Debug: Article {$article->id} - Type: " . ($isLottery ? 'lottery' : 'regular') . " - URL: {$articleUrl}");
 
         $feedUrl = "https://graph.facebook.com/v19.0/{$pageId}/feed";
@@ -98,6 +110,117 @@ class FacebookPagePoster
             return ['success' => false, 'error' => 'Facebook API Error: ' . $fbError];
         } catch (\Throwable $e) {
             Log::error("FB Post exception: " . $e->getMessage());
+            return ['success' => false, 'error' => 'System Exception: ' . $e->getMessage()];
+        }
+    }
+
+    /**
+     * Resolve best raster image source for a Facebook Photo Post (prefers 1:1 square so it isn't cropped).
+     *
+     * @return array{storage_path: ?string, url: string}|null
+     */
+    private function resolveSinglePhotoSource(Article $article, ?string $manualImageUrl = null): ?array
+    {
+        $candidates = [
+            $manualImageUrl,
+            $article->cover_image_square_path,
+            $article->cover_image_path,
+            $article->cover_image_landscape_path,
+        ];
+
+        $disk = Storage::disk('public');
+
+        foreach ($candidates as $candidate) {
+            $raw = trim((string) $candidate);
+            if ($raw === '') {
+                continue;
+            }
+
+            $isAbsoluteUrl = str_starts_with($raw, 'http://') || str_starts_with($raw, 'https://');
+            $pathOnly = parse_url($raw, PHP_URL_PATH) ?: $raw;
+            $ext = strtolower(pathinfo($pathOnly, PATHINFO_EXTENSION));
+
+            if ($ext === 'svg') {
+                $relative = $isAbsoluteUrl
+                    ? ltrim(str_replace('/storage/', '', $pathOnly), '/')
+                    : ltrim($raw, '/');
+                $pngCandidate = preg_replace('/\.svg$/i', '.png', $relative);
+                if ($pngCandidate && $disk->exists($pngCandidate)) {
+                    return [
+                        'storage_path' => $pngCandidate,
+                        'url' => asset('storage/' . $pngCandidate),
+                    ];
+                }
+                continue;
+            }
+
+            if (! in_array($ext, ['png', 'jpg', 'jpeg', 'webp'], true)) {
+                continue;
+            }
+
+            $storagePath = $isAbsoluteUrl ? null : ltrim($raw, '/');
+            $publicUrl = $isAbsoluteUrl ? $raw : asset('storage/' . $storagePath);
+
+            return [
+                'storage_path' => $storagePath,
+                'url' => $publicUrl,
+            ];
+        }
+
+        return null;
+    }
+
+    /**
+     * Publish a single native Photo Post to /{page_id}/photos (full 1:1 image without link-card cropping).
+     *
+     * @param  array{storage_path: ?string, url: string}  $photoSource
+     */
+    private function postSinglePhotoArticle(
+        Article $article,
+        string $pageId,
+        string $accessToken,
+        string $caption,
+        array $photoSource
+    ): array {
+        $photosUrl = "https://graph.facebook.com/v19.0/{$pageId}/photos";
+        $disk = Storage::disk('public');
+        $storagePath = $photoSource['storage_path'];
+
+        try {
+            if ($storagePath !== null && $disk->exists($storagePath)) {
+                $binary = $disk->get($storagePath);
+                $filename = basename($storagePath) ?: 'article_cover.png';
+
+                $photoResponse = Http::attach('source', $binary, $filename)->post($photosUrl, [
+                    'caption' => $caption,
+                    'access_token' => $accessToken,
+                ]);
+            } else {
+                $photoResponse = Http::asForm()->post($photosUrl, [
+                    'url' => $photoSource['url'],
+                    'caption' => $caption,
+                    'access_token' => $accessToken,
+                ]);
+            }
+
+            if ($photoResponse->successful()) {
+                $postId = $photoResponse->json('post_id') ?: $photoResponse->json('id');
+                Log::info("Successfully posted photo story to Facebook Page for article [{$article->id}]. FB Post ID: {$postId}");
+
+                return [
+                    'success' => true,
+                    'id' => $postId,
+                    'post_type' => 'photo',
+                ];
+            }
+
+            $fbError = $photoResponse->json('error')['message'] ?? 'Unknown FB Photo API Error';
+            Log::error("FB Photo Publish API error: " . $fbError);
+
+            return ['success' => false, 'error' => 'Facebook API Error: ' . $fbError];
+        } catch (\Throwable $e) {
+            Log::error("FB Photo Post exception: " . $e->getMessage());
+
             return ['success' => false, 'error' => 'System Exception: ' . $e->getMessage()];
         }
     }
