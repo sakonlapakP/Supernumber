@@ -168,8 +168,14 @@
     $effectiveUpdatedAt = $article->getEffectiveUpdatedAt()->timezone('Asia/Bangkok');
     $thaiMonthsArr = ['','มกราคม','กุมภาพันธ์','มีนาคม','เมษายน','พฤษภาคม','มิถุนายน','กรกฎาคม','สิงหาคม','กันยายน','ตุลาคม','พฤศจิกายน','ธันวาคม'];
     $updatedAtDisplay = $effectiveUpdatedAt->day . ' ' . $thaiMonthsArr[$effectiveUpdatedAt->month] . ' ' . ($effectiveUpdatedAt->year + 543);
-    $hasContentUpdate = $article->content_updated_at && $article->published_at &&
-        abs($article->content_updated_at->timestamp - $article->published_at->timestamp) > 86400;
+    $hasContentUpdate = !empty($previewRevision) || ($article->content_updated_at && $article->published_at &&
+        abs($article->content_updated_at->timestamp - $article->published_at->timestamp) > 86400);
+    $refreshChangeNote = null;
+    if (!empty($previewRevision) && !empty($previewRevision->change_note)) {
+        $refreshChangeNote = $previewRevision->change_note;
+    } elseif ($hasContentUpdate && $article->exists && \Illuminate\Support\Facades\Schema::hasTable('article_revisions')) {
+        $refreshChangeNote = $article->latestAppliedRevision()->value('change_note');
+    }
     $contentRaw = trim((string) $article->sanitizedContent());
     $hasHtml = \Illuminate\Support\Str::contains($contentRaw, ['<p', '<div', '<br', '<ul', '<ol', '<li', '<strong', '<em', '<a', '<h1', '<h2', '<h3']);
     $contentForPattern = $contentRaw;
@@ -216,20 +222,44 @@
     };
   @endphp
 
+  @if(!empty($previewRevision))
+    <div style="background: linear-gradient(135deg, #1d1816 0%, #3b1d5e 100%); color: #fff; padding: 14px 20px; border-bottom: 2px solid #d8a34a;">
+      <div class="container" style="display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; font-size:14px;">
+        <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+          <span style="background:#e1b155; color:#1d1816; font-weight:800; padding:3px 10px; border-radius:999px; font-size:12px;">ตัวอย่างฉบับอัปเดตล่วงหน้า</span>
+          <span>จะเขียนทับ URL เดิม <strong>/articles/{{ $article->slug }}</strong> ในวันที่ <strong>{{ $previewRevision->scheduled_at?->copy()->timezone('Asia/Bangkok')->format('d/m/Y H:i') }} น.</strong></span>
+        </div>
+        <a href="{{ route('admin.article-revisions.edit', $previewRevision) }}" style="color:#f4d38b; font-weight:700; text-decoration:underline;">กลับไปแก้ไขฉบับอัปเดต</a>
+      </div>
+    </div>
+  @endif
+
   <article class="article-detail container">
     <div class="article-detail__shell">
       <header class="article-detail__header">
         <a href="/articles" class="article-detail__back">กลับไปหน้าบทความ</a>
         <div class="article-detail__meta-row">
           @if($hasContentUpdate)
-          <span class="article-detail__meta-pill article-detail__meta-pill--updated">🔄 อัปเดตล่าสุด {{ $updatedAtDisplay }}</span>
+          <span class="article-detail__meta-pill article-detail__meta-pill--updated" style="display:inline-flex; align-items:center; gap:6px;">
+            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" style="width:14px;height:14px;" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99" /></svg>
+            <span>อัปเดตล่าสุด {{ $updatedAtDisplay }}</span>
+          </span>
           @endif
-          <span class="article-detail__meta-pill article-detail__meta-pill--soft">👁️ ยอดเข้าชม {{ number_format($article->view_count) }} ครั้ง</span>
+          <span class="article-detail__meta-pill article-detail__meta-pill--soft" style="display:inline-flex; align-items:center; gap:6px;">
+            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" style="width:14px;height:14px;" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M2.036 12.322a1.012 1.012 0 010-.644C3.399 8.049 7.31 5 12 5s8.601 3.049 9.964 6.678c.07.234.07.468 0 .702-1.364 3.629-5.275 6.678-9.964 6.678s-8.601-3.049-9.964-6.678z" /><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /></svg>
+            <span>ยอดเข้าชม {{ number_format($article->view_count) }} ครั้ง</span>
+          </span>
           <span class="article-detail__meta-pill article-detail__meta-pill--soft">Supernumber Insight</span>
         </div>
         <h1>{{ $article->title }}</h1>
         @if ($article->excerpt)
           <p class="article-detail__excerpt">{{ $article->excerpt }}</p>
+        @endif
+        @if (!empty($refreshChangeNote))
+          <div style="margin-top:14px; padding:10px 16px; border-radius:12px; background:#faf6ef; border:1px solid rgba(216,163,74,0.42); color:#4b382a; font-size:13.5px; font-weight:600; display:inline-flex; align-items:center; gap:8px;">
+            <span style="display:inline-block; width:8px; height:8px; border-radius:999px; background:#d8a34a;"></span>
+            <span>{{ $refreshChangeNote }}</span>
+          </div>
         @endif
       </header>
 

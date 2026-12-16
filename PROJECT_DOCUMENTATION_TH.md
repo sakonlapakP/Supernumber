@@ -27,13 +27,13 @@
 หน้าแรกแสดงเบอร์เติมเงิน/รายเดือนแบบสุ่มและฟอร์มค้นหาเต็มรูปแบบ; หน้า catalog ค้นหาด้วยข้อความ ตำแหน่งตัวเลข service type package ช่วงราคาเติมเงิน และ layout เริ่มต้นแบบแบ่งเติมเงิน/รายเดือน; บทความรองรับ comment และ embed ผลหวย; มีหน้าวิเคราะห์เบอร์ วิเคราะห์เบอร์เสีย ประเมินแนะนำ ติดต่อ tiers เอกสารขาย privacy และ sitemap.
 
 ### Frontend แอดมินเว็บ
-admin panel แบบ session ครอบคลุมคลังเบอร์/status log, orders และ slip, customers, sales documents/PDF, analytics settings/dashboard, LINE settings/webhook events, log viewer, test runner, article CRUD/import/planning/covers/social sharing, comments, contact messages, customer submissions, estimate leads, hold numbers, user approval และ activity logs.
+admin panel แบบ session ครอบคลุมคลังเบอร์/status log, orders และ slip, customers, sales documents/PDF, analytics settings/dashboard, LINE settings/webhook events, log viewer, test runner, article CRUD/planning/covers/social sharing, comments, contact messages, customer submissions, estimate leads, hold numbers, user approval และ activity logs.
 
 ### Backend/API
 Laravel routes/services จัดการ catalog filtering, order processing, payment slip storage, customer/submission recording, article lifecycle, API token auth, role enforcement, notifications, GA4 reporting, Turnstile, lottery sync, Facebook posting, tarot AI และ cron/maintenance endpoint.
 
 ### แอป Flutter admin
-Flutter app login ผ่าน API เก็บ token แสดง/แก้/นำเข้า/แชร์บทความ ขอ preview URL จัดการ users สำหรับ manager แสดง content-plan table และใช้ Dio/Provider สำหรับ API/state.
+Flutter app login ผ่าน API เก็บ token แสดง/แก้/แชร์บทความ ขอ preview URL จัดการ users สำหรับ manager แสดง content-plan table และใช้ Dio/Provider สำหรับ API/state.
 
 ### External integrations
 LINE Messaging API push/broadcast/webhook, Facebook Page posting, Google Analytics Data API, Cloudflare Turnstile, GLO lottery API, Telegram bot script และ shell deploy/worker/scheduler scripts.
@@ -44,7 +44,7 @@ LINE Messaging API push/broadcast/webhook, Facebook Page posting, Google Analyti
 - **endpoint สำหรับ LINE**: /line/webhook เก็บ webhook events; signed /line/payment-slips/{order} และ /line/lottery-results/{lotteryResult}/image เปิด asset ให้ LINE เข้าถึงได้.
 - **แผง admin web**: /admin login/logout/register และหน้า numbers, orders, customers, sales documents, analytics, LINE settings, logs, tests, articles, comments, submissions, leads, hold numbers, users, activity logs.
 - **route operation/article bypass**: direct article save/create และ cron/maintenance/emergency endpoint ใช้กู้ระบบและ automation publish.
-- **API**: /api/login, /api/me, /api/logout, article CRUD/import/share/preview, users เฉพาะ manager และ tarot reading ที่ throttle.
+- **API**: /api/login, /api/me, /api/logout, article CRUD/share/preview, users เฉพาะ manager และ tarot reading ที่ throttle.
 
 helper สำคัญใน `routes/web.php`:
 - `currentAdmin()`: คืนค่า admin user ปัจจุบันจาก session ถ้าผู้ใช้ยังมีสิทธิ์เข้า panel.
@@ -174,18 +174,14 @@ helper สำคัญใน `routes/web.php`:
 ## 6. Laravel Classes และ Functions
 ### API controllers
 
-- `ArticleController` ใน `app/Http/Controllers/Api/ArticleController.php`: API สำหรับแอป Flutter admin ใช้จัดการบทความ นำเข้า JSON สร้างลิงก์ preview และแชร์ไป Facebook/LINE.
+- `ArticleController` ใน `app/Http/Controllers/Api/ArticleController.php`: API สำหรับแอป Flutter admin ใช้จัดการบทความ สร้างลิงก์ preview และแชร์ไป Facebook/LINE.
   - `index(Request $request)` [public]: แสดงรายการข้อมูลหรือหน้ารายการหลักของ resource.
-  - `importJson(Request $request)` [public]: นำเข้าข้อมูลภายนอกเป็น record ของระบบ.
   - `store(Request $request)` [public]: ตรวจข้อมูลและสร้าง record ใหม่.
   - `show(Article $article)` [public]: ส่งกลับหรือแสดง record เดียว.
   - `previewUrl(Article $article)` [public]: ช่วยรองรับ flow ของ class นี้ตามหน้าที่ที่ชื่อ method ระบุและบริบทโค้ดรอบข้าง.
   - `share(Request $request, Article $article)` [public]: ช่วยรองรับ flow ของ class นี้ตามหน้าที่ที่ชื่อ method ระบุและบริบทโค้ดรอบข้าง.
   - `update(Request $request, Article $article)` [public]: ตรวจข้อมูลและแก้ไข record เดิม.
   - `destroy(Article $article)` [public]: ลบหรือ archive record.
-  - `stringValue(mixed $value)` [private]: ช่วยรองรับ flow ของ class นี้ตามหน้าที่ที่ชื่อ method ระบุและบริบทโค้ดรอบข้าง.
-  - `booleanValue(mixed $value, bool $default)` [private]: ช่วยรองรับ flow ของ class นี้ตามหน้าที่ที่ชื่อ method ระบุและบริบทโค้ดรอบข้าง.
-  - `imageGuidelinesValue(mixed $value)` [private]: ช่วยรองรับ flow ของ class นี้ตามหน้าที่ที่ชื่อ method ระบุและบริบทโค้ดรอบข้าง.
   - `removeMissingArticleColumns(array &$data)` [private]: ช่วยรองรับ flow ของ class นี้ตามหน้าที่ที่ชื่อ method ระบุและบริบทโค้ดรอบข้าง.
   - `articleColumnExists(string $column)` [private]: ช่วยรองรับ flow ของ class นี้ตามหน้าที่ที่ชื่อ method ระบุและบริบทโค้ดรอบข้าง.
   - `articleSquareImageUrl(Article $article)` [private]: ช่วยรองรับ flow ของ class นี้ตามหน้าที่ที่ชื่อ method ระบุและบริบทโค้ดรอบข้าง.
@@ -682,14 +678,13 @@ helper สำคัญใน `routes/web.php`:
 - `Article` ใน `admin_flutter/lib/models/article.model.dart`: model Article ของ Flutter สำหรับ serialize/deserialize JSON.
   - `toJson()`: ช่วยรองรับ flow ของ class นี้ตามหน้าที่ที่ชื่อ method ระบุและบริบทโค้ดรอบข้าง.
 
-- `ArticleProvider` ใน `admin_flutter/lib/providers/article_provider.dart`: state provider ของ Flutter สำหรับ list/CRUD/import/preview/share บทความและ content plan.
+- `ArticleProvider` ใน `admin_flutter/lib/providers/article_provider.dart`: state provider ของ Flutter สำหรับ list/CRUD/preview/share บทความและ content plan.
   - `fetchArticles({String? monthPlan})`: ดึงข้อมูลจากภายนอกหรือข้อมูลที่คำนวณสำหรับ service นี้.
   - `fetchArticleDetail(int id)`: ดึงข้อมูลจากภายนอกหรือข้อมูลที่คำนวณสำหรับ service นี้.
   - `fetchPreviewUrl(Article article)`: ดึงข้อมูลจากภายนอกหรือข้อมูลที่คำนวณสำหรับ service นี้.
   - `shareArticle(Article article, String platform)`: ช่วยรองรับ flow ของ class นี้ตามหน้าที่ที่ชื่อ method ระบุและบริบทโค้ดรอบข้าง.
   - `saveArticle(Article article, { String? landscapePath, String? squarePath, })`: บันทึกข้อมูลที่สร้างหรือส่งเข้ามา.
   - `deleteArticle(Article article)`: ช่วยรองรับ flow ของ class นี้ตามหน้าที่ที่ชื่อ method ระบุและบริบทโค้ดรอบข้าง.
-  - `importArticlesFromJson(String jsonData)`: นำเข้าข้อมูลภายนอกเป็น record ของระบบ.
   - `_extractErrorMessage(DioException error)`: ช่วยรองรับ flow ของ class นี้ตามหน้าที่ที่ชื่อ method ระบุและบริบทโค้ดรอบข้าง.
 
 - `AuthProvider` ใน `admin_flutter/lib/providers/auth_provider.dart`: state provider ของ Flutter สำหรับ login/logout และเก็บ session.
@@ -723,24 +718,12 @@ helper สำคัญใน `routes/web.php`:
   - `_buildAutoPostToggle()`: สร้างส่วนย่อยของ Flutter widget สำหรับหน้านี้.
   - `_buildDateTimePicker()`: สร้างส่วนย่อยของ Flutter widget สำหรับหน้านี้.
 
-- `ArticleJsonImportScreen, _ArticleJsonImportScreenState, _ContentPlanTable, _TypePill` ใน `admin_flutter/lib/screens/article_json_import_screen.dart`: หน้า import JSON และ preview content plan ใน Flutter.
-  - `dispose()`: คืนทรัพยากร controller/listener ของ Flutter.
-  - `_pasteFromClipboard()`: ช่วยรองรับ flow ของ class นี้ตามหน้าที่ที่ชื่อ method ระบุและบริบทโค้ดรอบข้าง.
-  - `_insertSample()`: ช่วยรองรับ flow ของ class นี้ตามหน้าที่ที่ชื่อ method ระบุและบริบทโค้ดรอบข้าง.
-  - `_formatJson()`: ช่วยรองรับ flow ของ class นี้ตามหน้าที่ที่ชื่อ method ระบุและบริบทโค้ดรอบข้าง.
-  - `_importJson()`: ช่วยรองรับ flow ของ class นี้ตามหน้าที่ที่ชื่อ method ระบุและบริบทโค้ดรอบข้าง.
-  - `_showSnack(String message, {bool isError = false})`: ช่วยรองรับ flow ของ class นี้ตามหน้าที่ที่ชื่อ method ระบุและบริบทโค้ดรอบข้าง.
-  - `build(BuildContext context)`: สร้างค่า/payload/label/prompt/query ที่ flow ต้องใช้.
-
 - `ArticleListScreen, _ArticleListScreenState, _ArticleItem, _ArticleActionButton, _StatusPill, _ContentPlanSection, _MonthPlanCard, _PlanItemRow` ใน `admin_flutter/lib/screens/article_list_screen.dart`: หน้า list จัดการบทความ filter actions และ content planning ของ Flutter.
   - `initState()`: เตรียม state ของหน้า Flutter และเริ่มโหลดข้อมูล.
-  - `_openJsonImport()`: ช่วยรองรับ flow ของ class นี้ตามหน้าที่ที่ชื่อ method ระบุและบริบทโค้ดรอบข้าง.
   - `_openArticleEditor([Article? article])`: ช่วยรองรับ flow ของ class นี้ตามหน้าที่ที่ชื่อ method ระบุและบริบทโค้ดรอบข้าง.
   - `_openArticlePreview(Article article)`: ช่วยรองรับ flow ของ class นี้ตามหน้าที่ที่ชื่อ method ระบุและบริบทโค้ดรอบข้าง.
   - `_shareArticle(Article article)`: ช่วยรองรับ flow ของ class นี้ตามหน้าที่ที่ชื่อ method ระบุและบริบทโค้ดรอบข้าง.
   - `_confirmDeleteArticle(Article article)`: ช่วยรองรับ flow ของ class นี้ตามหน้าที่ที่ชื่อ method ระบุและบริบทโค้ดรอบข้าง.
-  - `_showAiPromptDialog()`: ช่วยรองรับ flow ของ class นี้ตามหน้าที่ที่ชื่อ method ระบุและบริบทโค้ดรอบข้าง.
-  - `_copyPrompt(String subjectText, String type)`: ช่วยรองรับ flow ของ class นี้ตามหน้าที่ที่ชื่อ method ระบุและบริบทโค้ดรอบข้าง.
   - `build(BuildContext context)`: สร้างค่า/payload/label/prompt/query ที่ flow ต้องใช้.
   - `_formatArticleDate(Article article)`: ช่วยรองรับ flow ของ class นี้ตามหน้าที่ที่ชื่อ method ระบุและบริบทโค้ดรอบข้าง.
   - `_checkIfDone(Map<String, dynamic> item)`: ช่วยรองรับ flow ของ class นี้ตามหน้าที่ที่ชื่อ method ระบุและบริบทโค้ดรอบข้าง.

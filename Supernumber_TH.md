@@ -47,7 +47,7 @@
 - `services/`: API client (Dio)
 - `providers/`: การจัดการสถานะ (Auth, Article, User)
 - `models/`: โมเดลข้อมูลสำหรับการ Serialize
-- `screens/`: หน้าจอ UI (Login, Article List, Article Edit, JSON Import)
+- `screens/`: หน้าจอ UI (Login, Article List, Article Edit)
 - `utils/`: ตัวช่วยต่างๆ เช่น การจัดรูปแบบวันที่
 
 ---
@@ -95,7 +95,7 @@
 ### เส้นทาง API (`/api`)
 - `POST /api/login`: ยืนยันตัวตนและรับ Token
 - `GET /api/me`: ข้อมูลผู้ใช้ปัจจุบัน
-- จัดการบทความ (CRUD), นำเข้า JSON, เครื่องมือ Preview/Share
+- จัดการบทความ (CRUD), เครื่องมือ Preview/Share
 - การจัดการผู้ใช้ (เฉพาะ Manager)
 - `GET /api/tarot`: การดูดวงไพ่ยิปซีด้วย AI (จำกัดความถี่)
 

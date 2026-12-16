@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use App\Traits\UnixTimestampSerializable;
 use App\Services\ArticleContentSanitizer;
+use Illuminate\Support\Str;
 
 class Article extends Model
 {
@@ -19,11 +20,21 @@ class Article extends Model
     public const LAYOUT_STANDARD = 'standard';
     public const LAYOUT_MULTI_CARD = 'multi_card';
 
+    public const LINE_BROADCAST_RECOMMENDED_LENGTH = 200;
+    public const LINE_BROADCAST_WARNING_LENGTH = 300;
+    public const LINE_BROADCAST_MAX_LENGTH = 500;
+    public const LINE_BROADCAST_MAX_BUBBLES = 5;
+
+    private static bool $allowLayoutTypeChange = false;
+
     protected $fillable = [
         'title',
         'slug',
         'layout_type',
         'excerpt',
+        'fb_post_message',
+        'line_broadcast_message',
+        'line_broadcast_bubbles',
         'content',
         'card_sections',
         'cover_image_path',
@@ -38,6 +49,7 @@ class Article extends Model
         'is_published',
         'is_pinned',
         'is_auto_post',
+        'is_auto_line_broadcast',
         'is_line_broadcasted',
         'published_at',
         'notified_at',
@@ -52,10 +64,12 @@ class Article extends Model
             'is_published' => 'boolean',
             'is_pinned' => 'boolean',
             'is_auto_post' => 'boolean',
+            'is_auto_line_broadcast' => 'boolean',
             'is_line_broadcasted' => 'boolean',
             'image_guidelines' => 'array',
             'card_sections' => 'array',
             'recommended_number_groups' => 'array',
+            'line_broadcast_bubbles' => 'array',
             'published_at' => 'datetime',
             'notified_at' => 'datetime',
             'content_updated_at' => 'datetime',
@@ -73,8 +87,8 @@ class Article extends Model
         });
 
         static::updating(function (Article $article): void {
-            // Layout type is strictly immutable after creation (cannot switch standard <-> multi_card).
-            if ($article->isDirty('layout_type')) {
+            // Layout type is strictly immutable after creation unless applied via a scheduled ArticleRevision.
+            if (! self::$allowLayoutTypeChange && $article->isDirty('layout_type')) {
                 $originalLayout = self::normalizeLayoutType($article->getOriginal('layout_type'));
                 if (self::normalizeLayoutType($article->layout_type) !== $originalLayout) {
                     $article->layout_type = $originalLayout;
@@ -82,10 +96,30 @@ class Article extends Model
             }
 
             $contentFields = ['title', 'content', 'card_sections', 'excerpt', 'meta_description', 'keywords', 'lsi_keywords', 'recommended_number_groups', 'cover_image_path', 'cover_image_landscape_path', 'cover_image_square_path'];
-            if ($article->isDirty($contentFields)) {
+            if ($article->isDirty($contentFields) && ! $article->isDirty('content_updated_at')) {
                 $article->content_updated_at = now();
             }
         });
+    }
+
+    /**
+     * Temporarily allow layout_type transitions (e.g. standard -> multi_card)
+     * exclusively for scheduled content revisions and rollbacks.
+     *
+     * @template TReturn
+     * @param  callable(): TReturn  $callback
+     * @return TReturn
+     */
+    public static function allowingLayoutTypeChange(callable $callback): mixed
+    {
+        $previous = self::$allowLayoutTypeChange;
+        self::$allowLayoutTypeChange = true;
+
+        try {
+            return $callback();
+        } finally {
+            self::$allowLayoutTypeChange = $previous;
+        }
     }
 
     /**
@@ -164,6 +198,28 @@ class Article extends Model
     public function plan(): HasOne
     {
         return $this->hasOne(ArticlePlan::class);
+    }
+
+    public function revisions(): HasMany
+    {
+        return $this->hasMany(ArticleRevision::class)
+            ->orderByDesc('scheduled_at')
+            ->orderByDesc('id');
+    }
+
+    public function pendingRevisions(): HasMany
+    {
+        return $this->hasMany(ArticleRevision::class)
+            ->where('status', ArticleRevision::STATUS_PENDING)
+            ->orderBy('scheduled_at')
+            ->orderBy('id');
+    }
+
+    public function latestAppliedRevision(): HasOne
+    {
+        return $this->hasOne(ArticleRevision::class)
+            ->where('status', ArticleRevision::STATUS_APPLIED)
+            ->latestOfMany('applied_at');
     }
 
     /**
@@ -605,5 +661,111 @@ class Article extends Model
         }
 
         return $resolved;
+    }
+
+    /**
+     * Normalize LINE OA Broadcast bubbles (max 5 message objects: text or image).
+     *
+     * @param  array<int, mixed>|null  $bubbles
+     * @return array<int, array{type: string, text?: string, source?: string, image_path?: string}>|null
+     */
+    public static function normalizeLineBroadcastBubbles(?array $bubbles): ?array
+    {
+        if (! is_array($bubbles)) {
+            return null;
+        }
+
+        $allowedSources = ['auto_cover', 'cover_square', 'cover_landscape', 'custom'];
+        $normalized = [];
+
+        foreach ($bubbles as $bubble) {
+            if (! is_array($bubble) || count($normalized) >= self::LINE_BROADCAST_MAX_BUBBLES) {
+                continue;
+            }
+
+            $type = strtolower(trim((string) ($bubble['type'] ?? 'text')));
+
+            if ($type === 'image') {
+                $source = strtolower(trim((string) ($bubble['source'] ?? 'auto_cover')));
+                if (! in_array($source, $allowedSources, true)) {
+                    $source = 'auto_cover';
+                }
+
+                $imagePath = ltrim(str_replace('\\', '/', trim((string) ($bubble['image_path'] ?? ''))), '/');
+                if (str_contains($imagePath, '..')) {
+                    $imagePath = '';
+                }
+
+                if ($source === 'custom' && $imagePath === '') {
+                    continue;
+                }
+
+                $entry = [
+                    'type' => 'image',
+                    'source' => $source,
+                ];
+                if ($source === 'custom') {
+                    $entry['image_path'] = $imagePath;
+                }
+
+                $normalized[] = $entry;
+                continue;
+            }
+
+            $text = trim((string) ($bubble['text'] ?? ''));
+            if ($text === '') {
+                continue;
+            }
+
+            $normalized[] = [
+                'type' => 'text',
+                'text' => $text,
+            ];
+        }
+
+        return $normalized !== [] ? $normalized : null;
+    }
+
+    /**
+     * Strip 4-digit Buddhist (25xx) or Gregorian (20xx) year segments from non-lottery article slugs
+     * so URLs remain evergreen across years.
+     */
+    public static function stripYearFromSlug(string $slug): string
+    {
+        $normalized = Str::slug(trim($slug));
+        if ($normalized === '') {
+            return 'article';
+        }
+
+        if (LotteryResult::isLotterySlug($normalized)) {
+            return $normalized;
+        }
+
+        $stripped = preg_replace('/(?:^|-)(?:20\d{2}|25\d{2})(?=-|$)/', '', $normalized) ?? $normalized;
+        $stripped = trim((string) preg_replace('/-+/', '-', $stripped), '-');
+
+        return $stripped !== '' ? $stripped : 'article';
+    }
+
+    /**
+     * Build a unique, year-free slug from an article title or raw slug input.
+     */
+    public static function buildUniqueSlug(string $value, ?int $ignoreId = null): string
+    {
+        $base = self::stripYearFromSlug($value);
+        $slug = $base;
+        $suffix = 2;
+
+        while (
+            self::query()
+                ->when($ignoreId !== null, fn ($query) => $query->where('id', '!=', $ignoreId))
+                ->where('slug', $slug)
+                ->exists()
+        ) {
+            $slug = $base . '-' . $suffix;
+            $suffix++;
+        }
+
+        return $slug;
     }
 }

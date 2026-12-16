@@ -10,7 +10,7 @@
 - **Article Lifecycle:** มีระบบ AI Content Generation (ใช้ Gemini) เพื่อเขียนบทความอัตโนมัติ
 - **SEO Elements:**
     - `lsi_keywords`: ใช้สำหรับใส่คีย์เวิร์ดรองเพื่อช่วยเรื่องอันดับ
-    - `slug`: ต้อง Unique และถูกสร้างแบบ SEO-friendly (Slug-based routing)
+    - `slug`: ต้อง Unique, SEO-friendly (Slug-based routing) และ **ห้ามใส่ปี พ.ศ./ค.ศ. ใน URL** (Evergreen URL เช่น `makha-bucha-day` แทน `makha-bucha-day-2570`) ยกเว้นบทความผลสลากกินแบ่งรัฐบาล โดยใช้ `Article::stripYearFromSlug()` / `Article::buildUniqueSlug()`
     - `sanitizedContent`: มีการใช้ `ArticleContentSanitizer` เพื่อคุมคุณภาพ HTML
 - **Media Management:** ระบบจัดเก็บรูปภาพบทความจะแยกตาม `/articles/{year}/{slug}` เพื่อความเป็นระเบียบ
 - **AI Image Generation (บังคับทุกครั้งที่สร้างบทความ):**

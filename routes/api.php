@@ -45,7 +45,6 @@ Route::middleware(ApiTokenAuth::class)->group(function () {
         Route::post('articles', [ArticleController::class, 'store'])->name('api.articles.store');
         Route::match(['put', 'patch'], 'articles/{article}', [ArticleController::class, 'update'])->name('api.articles.update');
         Route::delete('articles/{article}', [ArticleController::class, 'destroy'])->name('api.articles.destroy');
-        Route::post('articles/import-json', [ArticleController::class, 'importJson'])->name('api.articles.import-json');
         Route::post('articles/{article}/share', [ArticleController::class, 'share'])->name('api.articles.share');
         Route::post('article-plans', [ArticlePlanController::class, 'store'])->name('api.article-plans.store');
         Route::match(['put', 'patch'], 'article-plans/{articlePlan}', [ArticlePlanController::class, 'update'])->name('api.article-plans.update');

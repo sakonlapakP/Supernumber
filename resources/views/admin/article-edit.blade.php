@@ -363,7 +363,35 @@
       <h1>แก้ไขบทความ</h1>
       <p class="admin-subtitle">แก้ไขข้อมูล (ระบบ Standard Upload + Drag & Drop)</p>
     </div>
+    <div class="admin-page-actions">
+      <a href="{{ route('admin.articles.revisions.create', $article) }}" class="admin-button" style="background:#7c3aed; border-color:#7c3aed; color:#fff; text-decoration:none; display:inline-flex; align-items:center; gap:6px;">
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" style="width:16px;height:16px;"><path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99" /></svg>
+        <span>ตั้งเวลาอัปเดต URL เดิม</span>
+      </a>
+    </div>
   </div>
+
+  @if(isset($pendingRevisions) && $pendingRevisions->isNotEmpty())
+    @php $nextRev = $pendingRevisions->first(); @endphp
+    <div style="background: linear-gradient(135deg, #f5f3ff 0%, #eef2ff 100%); border: 1.5px solid #c4b5fd; border-radius: 14px; padding: 16px 20px; margin-bottom: 20px; display:flex; align-items:center; justify-content:space-between; gap:14px; flex-wrap:wrap;">
+      <div>
+        <div style="font-weight:800; color:#4c1d95; font-size:14.5px;">
+          มีคิวอัปเดตบทความรอเขียนทับ URL เดิม ({{ $pendingRevisions->count() }} รายการ)
+        </div>
+        <div style="font-size:13px; color:#5b21b6; margin-top:4px;">
+          กำหนดอัปเดตถัดไป: <strong>{{ $nextRev->scheduled_at?->copy()->timezone('Asia/Bangkok')->format('d/m/Y H:i') }} น.</strong>
+          — หัวข้อใหม่: <strong>{{ $nextRev->title }}</strong> ({{ $nextRev->layoutBadgeLabel() }})
+          @if($nextRev->change_note)
+            <span style="display:block; color:#6d28d9; margin-top:2px;">{{ $nextRev->change_note }}</span>
+          @endif
+        </div>
+      </div>
+      <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <a href="{{ route('admin.article-revisions.preview', $nextRev) }}" target="_blank" class="admin-button admin-button--compact" style="background:#fff; color:#5b21b6; border-color:#c4b5fd; text-decoration:none;">ดูตัวอย่างฉบับอัปเดต</a>
+        <a href="{{ route('admin.article-revisions.edit', $nextRev) }}" class="admin-button admin-button--compact" style="background:#7c3aed; color:#fff; border-color:#7c3aed; text-decoration:none;">แก้ไขฉบับอัปเดต</a>
+      </div>
+    </div>
+  @endif
 
   @if ($errors->any())
     <div class="admin-alert admin-alert--error">
@@ -408,6 +436,50 @@
         <label for="excerpt">คำเกริ่นสั้น (Excerpt สำหรับแสดงบนการ์ดหน้ารวม)</label>
         <textarea name="excerpt" class="admin-input" style="min-height: 60px; padding-top: 12px;" placeholder="พิมพ์คำโปรยสั้นๆ... (ไม่บังคับ)">{{ old('excerpt', $article->excerpt) }}</textarea>
       </div>
+
+      @php
+        $initialArticleTab = ($errors->has('fb_post_message') || $errors->has('line_broadcast_message') || $errors->has('line_broadcast_bubbles') || $errors->has('line_broadcast_bubbles.*') || $errors->has('is_auto_post') || $errors->has('is_auto_line_broadcast') || request()->query('tab') === 'social')
+            ? 'social'
+            : 'content';
+        $editTabAutoPost = (bool) old('is_auto_post', $article->is_auto_post ?? true);
+        $editTabAutoLine = (bool) old('is_auto_line_broadcast', $article->is_auto_line_broadcast ?? false);
+      @endphp
+
+      <div class="article-content-tabs">
+        <div class="article-tabs-bar" role="tablist" aria-label="หมวดหมู่เนื้อหาบทความ">
+          <button
+            type="button"
+            role="tab"
+            class="article-tab-btn {{ $initialArticleTab === 'content' ? 'is-active' : '' }}"
+            data-article-tab-btn="content"
+            aria-selected="{{ $initialArticleTab === 'content' ? 'true' : 'false' }}"
+          >
+            <span class="article-tab-btn__row">
+              <svg class="article-tab-btn__icon" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M12 21a9.004 9.004 0 0 0 8.716-6.747M12 21a9.004 9.004 0 0 1-8.716-6.747M12 21c2.485 0 4.5-4.03 4.5-9S14.485 3 12 3m0 18c-2.485 0-4.5-4.03-4.5-9S9.515 3 12 3m0 0a8.997 8.997 0 0 1 7.843 4.582M12 3a8.997 8.997 0 0 0-7.843 4.582m15.686 0A11.953 11.953 0 0 1 12 10.5c-2.998 0-5.74-1.1-7.843-2.918m15.686 0A8.959 8.959 0 0 1 21 12c0 .778-.099 1.533-.284 2.253m0 0A17.919 17.919 0 0 1 12 16.5c-3.162 0-6.133-.815-8.716-2.247m0 0A9.015 9.015 0 0 1 3 12c0-1.605.42-3.113 1.157-4.418" /></svg>
+              <span>เนื้อหาบทความ (สำหรับแสดงเว็บ)</span>
+            </span>
+            <span class="article-tab-btn__sub">เนื้อหาหน้าเว็บ, SEO, เบอร์แนะนำ และรูปปก</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            class="article-tab-btn {{ $initialArticleTab === 'social' ? 'is-active' : '' }}"
+            data-article-tab-btn="social"
+            aria-selected="{{ $initialArticleTab === 'social' ? 'true' : 'false' }}"
+          >
+            <span class="article-tab-btn__row">
+              <svg class="article-tab-btn__icon" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M7.217 10.907a2.25 2.25 0 1 0 0 2.186m0-2.186c.18.324.283.696.283 1.093s-.103.77-.283 1.093m0-2.186 9.566-5.314m-9.566 7.5 9.566 5.314m0 0a2.25 2.25 0 1 0 3.935 2.186 2.25 2.25 0 0 0-3.935-2.186Zm0-12.814a2.25 2.25 0 1 0 3.933-2.185 2.25 2.25 0 0 0-3.933 2.185Z" /></svg>
+              <span>สำหรับ Social</span>
+              <span class="article-tab-badges">
+                <span class="article-tab-badge article-tab-badge--fb" data-social-tab-badge="fb" style="{{ $editTabAutoPost ? '' : 'display:none;' }}">FB</span>
+                <span class="article-tab-badge article-tab-badge--line" data-social-tab-badge="line" style="{{ $editTabAutoLine ? '' : 'display:none;' }}">LINE OA</span>
+              </span>
+            </span>
+            <span class="article-tab-btn__sub">แคปชัน Facebook, LINE OA และตั้งค่าแชร์อัตโนมัติ</span>
+          </button>
+        </div>
+
+        <div class="article-tab-panel" data-article-tab-panel="content" role="tabpanel" {{ $initialArticleTab === 'content' ? '' : 'hidden' }}>
 
       @if ($isMultiCard)
         @include('admin.partials.article-card-sections-editor', ['article' => $article])
@@ -513,19 +585,18 @@
         @endif
       </div>
 
-      <div class="admin-field" style="margin-top:30px;">
-        <label style="display: flex; align-items: center; cursor: pointer;">
-          <input type="hidden" name="is_auto_post" value="0">
-          <input type="checkbox" name="is_auto_post" value="1" {{ old('is_auto_post', $article->is_auto_post ?? true) ? 'checked' : '' }} style="width: 20px; height: 20px; margin-right: 10px;">
-          <span style="font-size: 16px; font-weight: bold;">แชร์ไป Social (Facebook/LINE) อัตโนมัติเมื่อเผยแพร่</span>
-        </label>
+        </div>
+
+        <div class="article-tab-panel" data-article-tab-panel="social" role="tabpanel" {{ $initialArticleTab === 'social' ? '' : 'hidden' }}>
+          @include('admin.partials.article-social-messages-fields', ['article' => $article])
+        </div>
       </div>
 
-      <div class="admin-field" style="margin-top:20px;">
+      <div class="admin-field" style="margin-top:24px;">
         <label style="display: flex; align-items: center; cursor: pointer;">
           <input type="hidden" name="is_pinned" value="0">
           <input type="checkbox" name="is_pinned" value="1" {{ old('is_pinned', $article->is_pinned ?? false) ? 'checked' : '' }} style="width: 20px; height: 20px; margin-right: 10px;">
-          <span style="font-size: 16px; font-weight: bold;">📌 ปักหมุดบทความนี้ไว้ด้านบนหน้ารายการ</span>
+          <span style="font-size: 16px; font-weight: bold;">ปักหมุดบทความนี้ไว้ด้านบนหน้ารายการ</span>
         </label>
       </div>
 
@@ -593,6 +664,87 @@
     @endif
     
   </section>
+
+  @if(isset($revisionHistory))
+  <section class="admin-card admin-table-card" style="margin-top: 24px;">
+    <div class="admin-feature-card__head" style="padding: 18px 20px 0; display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap;">
+      <div>
+        <h2 class="admin-feature-card__title" style="margin:0;">คิวและประวัติการอัปเดตลง URL เดิม</h2>
+        <p class="admin-muted" style="margin:4px 0 0; font-size:13px;">URL ปลายทาง: <code>/articles/{{ $article->slug }}</code> (ทุกฉบับอัปเดตจะคง URL เดิมเพื่อสะสมคะแนน SEO)</p>
+      </div>
+      <a href="{{ route('admin.articles.revisions.create', $article) }}" class="admin-button admin-button--compact" style="background:#7c3aed; border-color:#7c3aed; color:#fff; text-decoration:none;">+ เพิ่มคิวอัปเดตใหม่</a>
+    </div>
+    <div class="admin-table-wrap" style="margin-top:14px;">
+      <table class="admin-table">
+        <thead>
+          <tr>
+            <th>กำหนดอัปเดต</th>
+            <th>สถานะ</th>
+            <th>หัวข้อใหม่ / บันทึก</th>
+            <th>รูปแบบ</th>
+            <th>จัดการ</th>
+          </tr>
+        </thead>
+        <tbody>
+          @forelse ($revisionHistory as $rev)
+            <tr>
+              <td data-label="กำหนดอัปเดต">
+                {{ $rev->scheduled_at ? $rev->scheduled_at->copy()->timezone('Asia/Bangkok')->format('d/m/Y H:i') : '-' }}
+                @if($rev->applied_at)
+                  <div class="admin-muted" style="font-size:11.5px;">อัปเดตจริง: {{ $rev->applied_at->copy()->timezone('Asia/Bangkok')->format('d/m/Y H:i') }}</div>
+                @endif
+              </td>
+              <td data-label="สถานะ">
+                @if($rev->isPending())
+                  <span class="admin-status-pill" style="background:#f5f3ff; color:#6d28d9; border-color:#c4b5fd;">รออัปเดต URL เดิม</span>
+                @elseif($rev->isApplied())
+                  <span class="admin-status-pill admin-status-pill--active">อัปเดตแล้ว</span>
+                @else
+                  <span class="admin-status-pill">ยกเลิกแล้ว</span>
+                @endif
+              </td>
+              <td data-label="หัวข้อใหม่" style="white-space:normal; max-width:360px;">
+                <div style="font-weight:700; color:#1e293b;">{{ $rev->title }}</div>
+                @if($rev->change_note)
+                  <div class="admin-muted" style="font-size:12px; margin-top:2px;">{{ $rev->change_note }}</div>
+                @endif
+              </td>
+              <td data-label="รูปแบบ">{{ $rev->layoutBadgeLabel() }}</td>
+              <td data-label="จัดการ">
+                <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                  <a href="{{ route('admin.article-revisions.preview', $rev) }}" target="_blank" class="admin-button admin-button--compact admin-button--muted" style="text-decoration:none;">ดูตัวอย่าง</a>
+                  @if($rev->isPending())
+                    <a href="{{ route('admin.article-revisions.edit', $rev) }}" class="admin-button admin-button--compact" style="background:#7c3aed; border-color:#7c3aed; color:#fff; text-decoration:none;">แก้ไข</a>
+                    @if($canDeleteArticle)
+                      <form action="{{ route('admin.article-revisions.apply-now', $rev) }}" method="POST" style="margin:0;" onsubmit="return confirm('ยืนยันอัปเดตเนื้อหาฉบับนี้ทับลง URL เดิมทันที?')">
+                        @csrf
+                        <button type="submit" class="admin-button admin-button--compact" style="background:#0f766e; border-color:#0f766e; color:#fff;">อัปเดตทันที</button>
+                      </form>
+                      <form action="{{ route('admin.article-revisions.destroy', $rev) }}" method="POST" style="margin:0;" onsubmit="return confirm('ยืนยันลบคิวอัปเดตนี้?')">
+                        @csrf
+                        @method('DELETE')
+                        <button type="submit" class="admin-button admin-button--compact" style="background:#fee2e2; border-color:#fecaca; color:#b91c1c;">ลบ</button>
+                      </form>
+                    @endif
+                  @elseif($rev->isApplied() && !empty($rev->snapshot_before) && $canDeleteArticle)
+                    <form action="{{ route('admin.article-revisions.rollback', $rev) }}" method="POST" style="margin:0;" onsubmit="return confirm('ยืนยันย้อนกลับเนื้อหาบทความไปยังฉบับก่อนอัปเดตนี้?')">
+                      @csrf
+                      <button type="submit" class="admin-button admin-button--compact" style="background:#fff7ed; border-color:#fdba74; color:#c2410c;">ย้อนกลับฉบับก่อนหน้า</button>
+                    </form>
+                  @endif
+                </div>
+              </td>
+            </tr>
+          @empty
+            <tr>
+              <td colspan="5" class="admin-muted" style="text-align:center; padding:24px;">ยังไม่มีคิวอัปเดตสำหรับบทความนี้ กด "ตั้งเวลาอัปเดต URL เดิม" เพื่อเตรียมเนื้อหาปีถัดไปล่วงหน้า</td>
+            </tr>
+          @endforelse
+        </tbody>
+      </table>
+    </div>
+  </section>
+  @endif
 
   <section class="admin-card admin-table-card" style="margin-top: 24px;">
     <div class="admin-feature-card__head" style="padding: 18px 20px 0;">

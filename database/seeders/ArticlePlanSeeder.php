@@ -124,6 +124,11 @@ class ArticlePlanSeeder extends Seeder
                     $topic = str_replace('{ty}', $ty, $topicTpl);
                     $date  = sprintf('%04d-%02d-%02d', $year, $month, $day);
 
+                    // งวด 16 ธ.ค. 2569 เลื่อนออกรางวัลเป็น 17 ธ.ค. 2569 (วันหยุดราชการกรณีพิเศษ)
+                    if ($isLottery && $date === '2026-12-16') {
+                        $date = '2026-12-17';
+                    }
+
                     ArticlePlan::updateOrCreate(
                         [
                             'publish_date' => $date,

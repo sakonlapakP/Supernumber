@@ -275,10 +275,41 @@ class FacebookPagePoster
         }
     }
 
+    public function buildDefaultMessage(Article $article): string
+    {
+        $slug = trim((string) ($article->slug ?? ''));
+        $articleUrl = $slug !== ''
+            ? route('articles.show', ['slug' => $slug])
+            : rtrim((string) config('app.url', url('/')), '/') . '/articles/article-slug';
+
+        if ($this->isLotteryArticle($article)) {
+            return $this->renderLotteryTemplate($article, $articleUrl);
+        }
+
+        if ($article->isMultiCard()) {
+            return $this->renderDefaultMultiCardMessage($article, $articleUrl);
+        }
+
+        return $this->renderRegularTemplate($article, $articleUrl);
+    }
+
     private function buildMultiCardMessage(Article $article, string $articleUrl): string
     {
+        $customMessage = $this->buildCustomMessage($article, $articleUrl, appendUrlIfMissing: true);
+        if ($customMessage !== null) {
+            return $customMessage;
+        }
+
+        return $this->renderDefaultMultiCardMessage($article, $articleUrl);
+    }
+
+    private function renderDefaultMultiCardMessage(Article $article, string $articleUrl): string
+    {
         $parts = [];
-        $parts[] = trim((string) $article->title);
+        $title = trim((string) $article->title);
+        if ($title !== '') {
+            $parts[] = $title;
+        }
 
         $excerpt = trim(strip_tags((string) ($article->excerpt ?? '')));
         if ($excerpt !== '') {
@@ -288,9 +319,9 @@ class FacebookPagePoster
         $cards = Article::normalizeCardSections($article->card_sections) ?? [];
         $cardLines = [];
         foreach (array_slice($cards, 0, self::MAX_MULTI_PHOTO_COUNT) as $card) {
-            $title = trim((string) ($card['title'] ?? ''));
-            if ($title !== '') {
-                $cardLines[] = '- ' . $title;
+            $cardTitle = trim((string) ($card['title'] ?? ''));
+            if ($cardTitle !== '') {
+                $cardLines[] = '- ' . $cardTitle;
             }
         }
         if ($cardLines !== []) {
@@ -304,31 +335,73 @@ class FacebookPagePoster
 
     private function isLotteryArticle(Article $article): bool
     {
-        return LotteryResult::isLotterySlug($article->slug);
+        return LotteryResult::isLotterySlug((string) $article->slug);
     }
 
     private function buildLotteryMessage(Article $article, string $articleUrl): string
     {
-        $thaiDate = $this->resolveLotteryThaiDate($article);
-        $template = config('services.lottery.fb_template_lottery');
+        $customMessage = $this->buildCustomMessage($article, $articleUrl, appendUrlIfMissing: false);
+        if ($customMessage !== null) {
+            return $customMessage;
+        }
 
-        return str_replace(
+        return $this->renderLotteryTemplate($article, $articleUrl);
+    }
+
+    private function renderLotteryTemplate(Article $article, string $articleUrl): string
+    {
+        $thaiDate = $this->resolveLotteryThaiDate($article);
+        $template = (string) config('services.lottery.fb_template_lottery', '');
+
+        return trim((string) preg_replace("/\n{3,}/", "\n\n", str_replace(
             ['{thai_draw_date}', '{article_url}'],
             [$thaiDate, $articleUrl],
             $template
-        );
+        )));
     }
 
     private function buildRegularMessage(Article $article, string $articleUrl): string
     {
-        $template = config('services.lottery.fb_template_regular');
-        $excerpt = $article->excerpt ? strip_tags($article->excerpt) : '';
+        $customMessage = $this->buildCustomMessage($article, $articleUrl, appendUrlIfMissing: false);
+        if ($customMessage !== null) {
+            return $customMessage;
+        }
 
-        return str_replace(
+        return $this->renderRegularTemplate($article, $articleUrl);
+    }
+
+    private function renderRegularTemplate(Article $article, string $articleUrl): string
+    {
+        $template = (string) config('services.lottery.fb_template_regular', "{title}\n\n{excerpt}\n\n{article_url}");
+        $excerpt = $article->excerpt ? trim(strip_tags((string) $article->excerpt)) : '';
+
+        return trim((string) preg_replace("/\n{3,}/", "\n\n", str_replace(
             ['{title}', '{excerpt}', '{article_url}'],
-            [$article->title, $excerpt, $articleUrl],
+            [trim((string) $article->title), $excerpt, $articleUrl],
             $template
+        )));
+    }
+
+    private function buildCustomMessage(Article $article, string $articleUrl, bool $appendUrlIfMissing = false): ?string
+    {
+        $custom = trim((string) ($article->fb_post_message ?? ''));
+        if ($custom === '') {
+            return null;
+        }
+
+        $excerpt = trim(strip_tags((string) ($article->excerpt ?? '')));
+        $rendered = str_replace(
+            ['{title}', '{excerpt}', '{article_url}'],
+            [trim((string) $article->title), $excerpt, $articleUrl],
+            $custom
         );
+        $rendered = trim((string) preg_replace("/\n{3,}/", "\n\n", $rendered));
+
+        if ($appendUrlIfMissing && ! str_contains($rendered, $articleUrl)) {
+            $rendered .= "\n\n" . $articleUrl;
+        }
+
+        return $rendered;
     }
 
     private function refreshLinkPreview(string $articleUrl, string $accessToken): void

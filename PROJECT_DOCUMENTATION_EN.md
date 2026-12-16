@@ -27,13 +27,13 @@ Generated from repository inspection on 2026-05-11. This document is for develop
 Home page showcases random available prepaid/postpaid numbers and a full filter form; catalog supports text search, digit-position masks, service type, package, prepaid price ranges, and default balanced prepaid/postpaid layout; article pages include comments and lottery-result embedding; evaluation, bad-number evaluation, estimate, contact, tiers, sales documents, privacy, and sitemap pages are available. The estimate flow is documented in [estimate.md](/Users/efaum/Sites/localhost/supernumber/estimate.md).
 
 ### Admin web frontend
-Session-based admin panel covers number inventory/status logs, orders and slips, customers, sales documents/PDFs, analytics settings and dashboard, LINE settings and webhook events, log viewer, test runner, article CRUD/import/planning/covers/social sharing, comments, contact messages, customer submissions, estimate leads, hold numbers, user approval, and activity logs.
+Session-based admin panel covers number inventory/status logs, orders and slips, customers, sales documents/PDFs, analytics settings and dashboard, LINE settings and webhook events, log viewer, test runner, article CRUD/planning/covers/social sharing, comments, contact messages, customer submissions, estimate leads, hold numbers, user approval, and activity logs.
 
 ### Backend/API
 Laravel routes and services implement catalog filtering, order processing, payment slip storage, customer/submission recording, article lifecycle, API auth tokens, role enforcement, notifications, GA4 reporting, Turnstile checks, lottery sync, Facebook posting, tarot AI, and operational cron/maintenance endpoints.
 
 ### Flutter admin app
-Flutter app authenticates against the API, persists token state, lists/edits/imports/shares articles, requests preview URLs, manages users for managers, renders content-plan tables, and uses Dio/Provider for API/state flow.
+Flutter app authenticates against the API, persists token state, lists/edits/shares articles, requests preview URLs, manages users for managers, renders content-plan tables, and uses Dio/Provider for API/state flow.
 
 ### External integrations
 LINE Messaging API push/broadcast/webhooks, Facebook Page posting, Google Analytics Data API, Cloudflare Turnstile, GLO lottery API, Telegram bot script, shell deploy/worker/scheduler scripts.
@@ -44,7 +44,7 @@ LINE Messaging API push/broadcast/webhooks, Facebook Page posting, Google Analyt
 - **LINE public endpoints**: /line/webhook stores webhook events; signed /line/payment-slips/{order} and /line/lottery-results/{lotteryResult}/image expose assets to LINE.
 - **Admin web panel**: /admin login/logout/register plus numbers, orders, customers, sales documents, analytics, LINE settings, logs, tests, articles, comments, submissions, leads, hold numbers, users, and activity logs.
 - **Article bypass/ops routes**: direct article save/create routes and cron/maintenance/emergency endpoints exist for operational recovery and publishing automation.
-- **API**: /api/login, /api/me, /api/logout, article CRUD/import/share/preview, manager-only users, and throttled tarot reading.
+- **API**: /api/login, /api/me, /api/logout, article CRUD/share/preview, manager-only users, and throttled tarot reading.
 
 Important route-handler helpers in `routes/web.php`:
 - `currentAdmin()`: Returns the currently authenticated admin user from session when the user is still allowed to access the panel.
@@ -174,18 +174,14 @@ Migration touchpoints:
 ## 6. Laravel Classes and Functions
 ### API controllers
 
-- `ArticleController` in `app/Http/Controllers/Api/ArticleController.php`: Provides token-authenticated article CRUD, JSON import, preview URL generation, and social sharing APIs for the Flutter admin app.
+- `ArticleController` in `app/Http/Controllers/Api/ArticleController.php`: Provides token-authenticated article CRUD, preview URL generation, and social sharing APIs for the Flutter admin app.
   - `index(Request $request)` [public]: Lists records or renders the main listing screen for this resource.
-  - `importJson(Request $request)` [public]: Imports external data into application records.
   - `store(Request $request)` [public]: Validates input and creates a new record.
   - `show(Article $article)` [public]: Returns or renders one record.
   - `previewUrl(Article $article)` [public]: Supports this class feature flow with the behavior indicated by its name and surrounding class.
   - `share(Request $request, Article $article)` [public]: Supports this class feature flow with the behavior indicated by its name and surrounding class.
   - `update(Request $request, Article $article)` [public]: Validates input and updates an existing record.
   - `destroy(Article $article)` [public]: Deletes or archives an existing record.
-  - `stringValue(mixed $value)` [private]: Supports this class feature flow with the behavior indicated by its name and surrounding class.
-  - `booleanValue(mixed $value, bool $default)` [private]: Supports this class feature flow with the behavior indicated by its name and surrounding class.
-  - `imageGuidelinesValue(mixed $value)` [private]: Supports this class feature flow with the behavior indicated by its name and surrounding class.
   - `removeMissingArticleColumns(array &$data)` [private]: Supports this class feature flow with the behavior indicated by its name and surrounding class.
   - `articleColumnExists(string $column)` [private]: Supports this class feature flow with the behavior indicated by its name and surrounding class.
   - `articleSquareImageUrl(Article $article)` [private]: Supports this class feature flow with the behavior indicated by its name and surrounding class.
@@ -682,14 +678,13 @@ Migration touchpoints:
 - `Article` in `admin_flutter/lib/models/article.model.dart`: Flutter article data model for JSON serialization/deserialization.
   - `toJson()`: Supports this class feature flow with the behavior indicated by its name and surrounding class.
 
-- `ArticleProvider` in `admin_flutter/lib/providers/article_provider.dart`: Flutter state provider for article listing, CRUD, import, preview, sharing, and content plans.
+- `ArticleProvider` in `admin_flutter/lib/providers/article_provider.dart`: Flutter state provider for article listing, CRUD, preview, sharing, and content plans.
   - `fetchArticles({String? monthPlan})`: Fetches remote or computed data for this service.
   - `fetchArticleDetail(int id)`: Fetches remote or computed data for this service.
   - `fetchPreviewUrl(Article article)`: Fetches remote or computed data for this service.
   - `shareArticle(Article article, String platform)`: Supports this class feature flow with the behavior indicated by its name and surrounding class.
   - `saveArticle(Article article, { String? landscapePath, String? squarePath, })`: Persists generated or submitted data.
   - `deleteArticle(Article article)`: Supports this class feature flow with the behavior indicated by its name and surrounding class.
-  - `importArticlesFromJson(String jsonData)`: Imports external data into application records.
   - `_extractErrorMessage(DioException error)`: Supports this class feature flow with the behavior indicated by its name and surrounding class.
 
 - `AuthProvider` in `admin_flutter/lib/providers/auth_provider.dart`: Flutter state provider for login/logout/session persistence.
@@ -723,24 +718,12 @@ Migration touchpoints:
   - `_buildAutoPostToggle()`: Builds a Flutter widget subtree for this screen.
   - `_buildDateTimePicker()`: Builds a Flutter widget subtree for this screen.
 
-- `ArticleJsonImportScreen, _ArticleJsonImportScreenState, _ContentPlanTable, _TypePill` in `admin_flutter/lib/screens/article_json_import_screen.dart`: Flutter JSON importer and content-plan preview screen.
-  - `dispose()`: Disposes Flutter controllers/listeners.
-  - `_pasteFromClipboard()`: Supports this class feature flow with the behavior indicated by its name and surrounding class.
-  - `_insertSample()`: Supports this class feature flow with the behavior indicated by its name and surrounding class.
-  - `_formatJson()`: Supports this class feature flow with the behavior indicated by its name and surrounding class.
-  - `_importJson()`: Supports this class feature flow with the behavior indicated by its name and surrounding class.
-  - `_showSnack(String message, {bool isError = false})`: Supports this class feature flow with the behavior indicated by its name and surrounding class.
-  - `build(BuildContext context)`: Builds a structured value, payload, label, prompt, or query component used by the feature flow.
-
 - `ArticleListScreen, _ArticleListScreenState, _ArticleItem, _ArticleActionButton, _StatusPill, _ContentPlanSection, _MonthPlanCard, _PlanItemRow` in `admin_flutter/lib/screens/article_list_screen.dart`: Flutter article management list, filters, actions, and content planning UI.
   - `initState()`: Initializes Flutter screen state and kicks off initial loading.
-  - `_openJsonImport()`: Supports this class feature flow with the behavior indicated by its name and surrounding class.
   - `_openArticleEditor([Article? article])`: Supports this class feature flow with the behavior indicated by its name and surrounding class.
   - `_openArticlePreview(Article article)`: Supports this class feature flow with the behavior indicated by its name and surrounding class.
   - `_shareArticle(Article article)`: Supports this class feature flow with the behavior indicated by its name and surrounding class.
   - `_confirmDeleteArticle(Article article)`: Supports this class feature flow with the behavior indicated by its name and surrounding class.
-  - `_showAiPromptDialog()`: Supports this class feature flow with the behavior indicated by its name and surrounding class.
-  - `_copyPrompt(String subjectText, String type)`: Supports this class feature flow with the behavior indicated by its name and surrounding class.
   - `build(BuildContext context)`: Builds a structured value, payload, label, prompt, or query component used by the feature flow.
   - `_formatArticleDate(Article article)`: Supports this class feature flow with the behavior indicated by its name and surrounding class.
   - `_checkIfDone(Map<String, dynamic> item)`: Supports this class feature flow with the behavior indicated by its name and surrounding class.

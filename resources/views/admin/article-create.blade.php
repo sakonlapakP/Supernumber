@@ -501,7 +501,51 @@
         <textarea name="excerpt" class="admin-input" style="min-height: 60px; padding-top: 12px;" placeholder="พิมพ์คำโปรยสั้นๆ... (ไม่บังคับ)">{{ old('excerpt') }}</textarea>
       </div>
 
-      <div class="admin-field" data-layout-section="standard" style="{{ $selectedLayoutType === 'standard' ? '' : 'display:none;' }} margin-top:20px; border-left: 4px solid #3b82f6; padding-left: 15px;">
+      @php
+        $initialArticleTab = ($errors->has('fb_post_message') || $errors->has('line_broadcast_message') || $errors->has('line_broadcast_bubbles') || $errors->has('line_broadcast_bubbles.*') || $errors->has('is_auto_post') || $errors->has('is_auto_line_broadcast') || request()->query('tab') === 'social')
+            ? 'social'
+            : 'content';
+        $createTabAutoPost = (bool) old('is_auto_post', true);
+        $createTabAutoLine = (bool) old('is_auto_line_broadcast', false);
+      @endphp
+
+      <div class="article-content-tabs">
+        <div class="article-tabs-bar" role="tablist" aria-label="หมวดหมู่เนื้อหาบทความ">
+          <button
+            type="button"
+            role="tab"
+            class="article-tab-btn {{ $initialArticleTab === 'content' ? 'is-active' : '' }}"
+            data-article-tab-btn="content"
+            aria-selected="{{ $initialArticleTab === 'content' ? 'true' : 'false' }}"
+          >
+            <span class="article-tab-btn__row">
+              <svg class="article-tab-btn__icon" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M12 21a9.004 9.004 0 0 0 8.716-6.747M12 21a9.004 9.004 0 0 1-8.716-6.747M12 21c2.485 0 4.5-4.03 4.5-9S14.485 3 12 3m0 18c-2.485 0-4.5-4.03-4.5-9S9.515 3 12 3m0 0a8.997 8.997 0 0 1 7.843 4.582M12 3a8.997 8.997 0 0 0-7.843 4.582m15.686 0A11.953 11.953 0 0 1 12 10.5c-2.998 0-5.74-1.1-7.843-2.918m15.686 0A8.959 8.959 0 0 1 21 12c0 .778-.099 1.533-.284 2.253m0 0A17.919 17.919 0 0 1 12 16.5c-3.162 0-6.133-.815-8.716-2.247m0 0A9.015 9.015 0 0 1 3 12c0-1.605.42-3.113 1.157-4.418" /></svg>
+              <span>เนื้อหาบทความ (สำหรับแสดงเว็บ)</span>
+            </span>
+            <span class="article-tab-btn__sub">เนื้อหาหน้าเว็บ, SEO, เบอร์แนะนำ และรูปปก</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            class="article-tab-btn {{ $initialArticleTab === 'social' ? 'is-active' : '' }}"
+            data-article-tab-btn="social"
+            aria-selected="{{ $initialArticleTab === 'social' ? 'true' : 'false' }}"
+          >
+            <span class="article-tab-btn__row">
+              <svg class="article-tab-btn__icon" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M7.217 10.907a2.25 2.25 0 1 0 0 2.186m0-2.186c.18.324.283.696.283 1.093s-.103.77-.283 1.093m0-2.186 9.566-5.314m-9.566 7.5 9.566 5.314m0 0a2.25 2.25 0 1 0 3.935 2.186 2.25 2.25 0 0 0-3.935-2.186Zm0-12.814a2.25 2.25 0 1 0 3.933-2.185 2.25 2.25 0 0 0-3.933 2.185Z" /></svg>
+              <span>สำหรับ Social</span>
+              <span class="article-tab-badges">
+                <span class="article-tab-badge article-tab-badge--fb" data-social-tab-badge="fb" style="{{ $createTabAutoPost ? '' : 'display:none;' }}">FB</span>
+                <span class="article-tab-badge article-tab-badge--line" data-social-tab-badge="line" style="{{ $createTabAutoLine ? '' : 'display:none;' }}">LINE OA</span>
+              </span>
+            </span>
+            <span class="article-tab-btn__sub">แคปชัน Facebook, LINE OA และตั้งค่าแชร์อัตโนมัติ</span>
+          </button>
+        </div>
+
+        <div class="article-tab-panel" data-article-tab-panel="content" role="tabpanel" {{ $initialArticleTab === 'content' ? '' : 'hidden' }}>
+
+      <div class="admin-field" data-layout-section="standard" style="{{ $selectedLayoutType === 'standard' ? '' : 'display:none;' }} margin-top:0; border-left: 4px solid #3b82f6; padding-left: 15px;">
         <label style="font-size: 16px; color: #1e293b; font-weight: bold;">เนื้อหาบทความ (สำหรับแสดงบนหน้าเว็บหลัก)</label>
         <div class="admin-rte">
           <div class="admin-rte__toolbar">
@@ -589,7 +633,14 @@
         </div>
       </div>
 
-      <div class="admin-field" style="margin-top:30px;">
+        </div>
+
+        <div class="article-tab-panel" data-article-tab-panel="social" role="tabpanel" {{ $initialArticleTab === 'social' ? '' : 'hidden' }}>
+          @include('admin.partials.article-social-messages-fields', ['article' => null])
+        </div>
+      </div>
+
+      <div class="admin-field" style="margin-top:24px;">
         <label for="published_at">เวลาเผยแพร่</label>
         <input type="datetime-local" name="published_at" class="admin-input" value="{{ old('published_at') }}" />
         <p class="admin-muted" style="margin: 8px 0 0; font-size: 12px;">เลือกเวลาอนาคตเพื่อตั้งเวลาเผยแพร่ ถ้าไม่เลือก ระบบจะใช้เวลาปัจจุบัน</p>

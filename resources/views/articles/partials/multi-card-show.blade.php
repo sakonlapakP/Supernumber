@@ -1,10 +1,9 @@
 @php
-  $multiCardSections = collect($article->resolveMultiCardSections(4));
+  $multiCardSections = collect($article->resolveMultiCardSections(12));
   $totalMultiCardNumbers = $multiCardSections->sum(fn (array $section): int => $section['numbers']->count());
   $sectionsWithNumbers = $multiCardSections->filter(fn (array $section): bool => $section['numbers']->isNotEmpty())->values();
   $heroImagePath = $article->cover_image_landscape_path ?: ($article->cover_image_path ?: $article->cover_image_square_path);
   $heroImageUrl = $heroImagePath ? asset('storage/' . ltrim((string) $heroImagePath, '/')) . $coverCacheBuster : null;
-  $allNumbersUrl = route('numbers.index');
 @endphp
 
 <style>
@@ -19,8 +18,6 @@
 
   .mc-article-hero__media {
     position: relative;
-    aspect-ratio: 16 / 9;
-    max-height: 440px;
     width: 100%;
     overflow: hidden;
     background: #1f1914;
@@ -28,8 +25,7 @@
 
   .mc-article-hero__media img {
     width: 100%;
-    height: 100%;
-    object-fit: cover;
+    height: auto;
     display: block;
   }
 
@@ -486,14 +482,10 @@
           @if ($section['image_url'])
             <div class="mc-story-card__media">
               <img src="{{ $section['image_url'] }}" alt="{{ $section['title'] }}" loading="lazy" decoding="async" />
-              @if ($section['pair_badge'] !== '')
-                <span class="mc-story-card__pair-tag">{{ $section['pair_badge'] }}</span>
-              @endif
             </div>
           @endif
 
           <div class="mc-story-card__content">
-            <span class="mc-story-card__step">ลำดับที่ {{ $index + 1 }}</span>
             @if (! $section['image_url'] && $section['pair_badge'] !== '')
               <div><span class="mc-story-card__inline-badge">{{ $section['pair_badge'] }}</span></div>
             @endif
@@ -552,50 +544,25 @@
         <h2 id="mc-recommended-numbers-heading" class="mc-unified-numbers__title">{{ $article->recommended_numbers_heading ?: 'เบอร์มงคลแนะนำพร้อมจองทั้งหมด' }}</h2>
         <p class="mc-unified-numbers__sub">รวมเบอร์สถานะพร้อมจำหน่ายจากระบบแบบเรียลไทม์ เลือกกรองตามหัวข้อที่สนใจได้ทันที</p>
       </div>
-      <a
-        id="mc-more-numbers-link"
-        href="{{ $allNumbersUrl }}"
-        data-default-href="{{ $allNumbersUrl }}"
-        data-default-label="ดูเบอร์มงคลทั้งหมด"
-        class="mc-unified-numbers__more"
-      >
-        <span id="mc-more-numbers-label">ดูเบอร์มงคลทั้งหมด</span>
-        <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M5 12h14" />
-          <path d="m12 5 7 7-7 7" />
-        </svg>
-      </a>
     </div>
+
+    @php
+      $defaultPairId = $sectionsWithNumbers->first()['id'] ?? '';
+    @endphp
 
     @if ($sectionsWithNumbers->count() > 1)
       <div class="mc-unified-numbers__tabs" role="tablist" aria-label="กรองเบอร์ตามหัวข้อ">
-        <button
-          type="button"
-          class="mc-pair-tab is-active"
-          role="tab"
-          aria-selected="true"
-          data-mc-pair-filter="all"
-          data-more-href="{{ $allNumbersUrl }}"
-          data-more-label="ดูเบอร์มงคลทั้งหมด"
-        >
-          <span>ทั้งหมด</span>
-          <span class="mc-pair-tab__count">{{ $totalMultiCardNumbers }}</span>
-        </button>
-
         @foreach ($sectionsWithNumbers as $section)
           @php
+            $isDefaultTab = $section['id'] === $defaultPairId;
             $tabLabel = $section['pair_badge'] !== '' ? $section['pair_badge'] : \Illuminate\Support\Str::limit($section['title'], 24);
-            $tabMoreUrl = $section['more_query'] !== '' ? route('numbers.index', ['q' => $section['more_query']]) : $allNumbersUrl;
-            $tabMoreLabel = $section['more_query'] !== '' ? 'ดูเบอร์ที่มีเลข ' . $section['more_query'] . ' เพิ่มเติม' : 'ดูเบอร์มงคลทั้งหมด';
           @endphp
           <button
             type="button"
-            class="mc-pair-tab"
+            class="mc-pair-tab {{ $isDefaultTab ? 'is-active' : '' }}"
             role="tab"
-            aria-selected="false"
+            aria-selected="{{ $isDefaultTab ? 'true' : 'false' }}"
             data-mc-pair-filter="{{ $section['id'] }}"
-            data-more-href="{{ $tabMoreUrl }}"
-            data-more-label="{{ $tabMoreLabel }}"
           >
             <span>{{ $tabLabel }}</span>
             <span class="mc-pair-tab__count">{{ $section['numbers']->count() }}</span>
@@ -606,8 +573,11 @@
 
     <div class="home-card-grid" data-view="grid">
       @foreach ($sectionsWithNumbers as $section)
+        @php
+          $isDefaultGroup = $section['id'] === $defaultPairId;
+        @endphp
         @foreach ($section['numbers'] as $num)
-          <div class="mc-number-item" data-mc-pair-group="{{ $section['id'] }}">
+          <div class="mc-number-item" data-mc-pair-group="{{ $section['id'] }}" @if (! $isDefaultGroup) hidden @endif>
             @include('partials.number-card', ['number' => $num])
           </div>
         @endforeach
@@ -620,8 +590,6 @@
       const tabs = Array.from(document.querySelectorAll('[data-mc-pair-filter]'));
       const items = Array.from(document.querySelectorAll('[data-mc-pair-group]'));
       const jumpLinks = Array.from(document.querySelectorAll('[data-mc-jump-pair]'));
-      const moreLink = document.getElementById('mc-more-numbers-link');
-      const moreLabel = document.getElementById('mc-more-numbers-label');
 
       if (!tabs.length) return;
 
@@ -630,23 +598,18 @@
           const isMatch = tab.getAttribute('data-mc-pair-filter') === pairId;
           tab.classList.toggle('is-active', isMatch);
           tab.setAttribute('aria-selected', isMatch ? 'true' : 'false');
-          if (isMatch && moreLink && moreLabel) {
-            const href = tab.getAttribute('data-more-href') || moreLink.getAttribute('data-default-href');
-            const label = tab.getAttribute('data-more-label') || moreLink.getAttribute('data-default-label');
-            if (href) moreLink.setAttribute('href', href);
-            if (label) moreLabel.textContent = label;
-          }
         });
 
         items.forEach((item) => {
-          const matches = pairId === 'all' || item.getAttribute('data-mc-pair-group') === pairId;
+          const matches = item.getAttribute('data-mc-pair-group') === pairId;
           item.hidden = !matches;
         });
       }
 
       tabs.forEach((tab) => {
         tab.addEventListener('click', () => {
-          applyFilter(tab.getAttribute('data-mc-pair-filter') || 'all');
+          const pairId = tab.getAttribute('data-mc-pair-filter');
+          if (pairId) applyFilter(pairId);
         });
       });
 

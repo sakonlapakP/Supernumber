@@ -134,7 +134,9 @@ class AdminMultiCardArticleTest extends TestCase
         $publicResponse->assertSee('42 + 65 ปังแบบตัวแม่');
         $publicResponse->assertSee('id="mc-recommended-numbers"', false);
         $publicResponse->assertSee('เบอร์ความรักพร้อมจองทั้งหมด');
-        $publicResponse->assertSee('data-mc-pair-filter="all"', false);
+        $publicResponse->assertDontSee('data-mc-pair-filter="all"', false);
+        $publicResponse->assertSee('data-mc-pair-filter="card-1"', false);
+        $publicResponse->assertSee('data-mc-pair-filter="card-2"', false);
         $publicResponse->assertSee('0644536245');
         $publicResponse->assertSee('0644542651');
         $this->assertSame(1, substr_count($publicResponse->getContent(), 'class="home-card-grid"'));

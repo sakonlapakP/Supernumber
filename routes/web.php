@@ -5,6 +5,7 @@ use App\Models\PhoneNumber;
 use App\Models\PhonePackage;
 use App\Models\Article;
 use App\Models\ArticleComment;
+use App\Models\ArticleRevision;
 use App\Models\ContactMessage;
 use App\Models\BillingCustomer;
 use App\Models\CustomerOrder;
@@ -280,6 +281,33 @@ $prepareCardSectionsForStorage = function (?array $rawSections, string $permDir,
     }
 
     return $normalized;
+};
+
+$prepareLineBroadcastBubblesForStorage = function (?array $rawBubbles, string $permDir): ?array {
+    $normalized = Article::normalizeLineBroadcastBubbles($rawBubbles);
+    if ($normalized === null) {
+        return null;
+    }
+
+    $disk = Storage::disk('public');
+    if (! $disk->exists($permDir)) {
+        $disk->makeDirectory($permDir);
+    }
+
+    foreach ($normalized as $index => $bubble) {
+        if (($bubble['type'] ?? '') !== 'image' || ($bubble['source'] ?? '') !== 'custom') {
+            continue;
+        }
+
+        $imagePath = trim((string) ($bubble['image_path'] ?? ''));
+        if ($imagePath !== '' && str_contains($imagePath, 'articles/tmp/') && $disk->exists($imagePath)) {
+            $newBubblePath = $permDir . '/line_bubble_' . ($index + 1) . '_' . basename($imagePath);
+            $disk->copy($imagePath, $newBubblePath);
+            $normalized[$index]['image_path'] = $newBubblePath;
+        }
+    }
+
+    return $normalized !== [] ? $normalized : null;
 };
 
 $rejectAdminLogin = function (Request $request) {
@@ -627,22 +655,7 @@ $latestLineWebhookEvents = function (int $limit = 20) {
 };
 
 $buildArticleSlug = function (string $title, ?int $ignoreId = null): string {
-    $base = Str::slug(trim($title));
-    $base = $base !== '' ? $base : 'article';
-    $slug = $base;
-    $suffix = 2;
-
-    while (
-        Article::query()
-            ->when($ignoreId !== null, fn ($query) => $query->where('id', '!=', $ignoreId))
-            ->where('slug', $slug)
-            ->exists()
-    ) {
-        $slug = $base . '-' . $suffix;
-        $suffix++;
-    }
-
-    return $slug;
+    return Article::buildUniqueSlug($title, $ignoreId);
 };
 
 $resolvePlannedArticlePublishedAt = function (?string $slug, ?string $title): ?Carbon {
@@ -1466,6 +1479,7 @@ Route::prefix('admin')->name('admin.')->group(function () use (
     $decodeBase64Image,
     $moveTmpImagesToPermanent,
     $prepareCardSectionsForStorage,
+    $prepareLineBroadcastBubblesForStorage,
     $resolveTestDiscovery
 ) {
     Route::get('/mobile-handoff/{token}', function (Request $request, string $token) {
@@ -3491,6 +3505,7 @@ Route::prefix('admin')->name('admin.')->group(function () use (
             'LOTTERY_MSG_FB_REGULAR',
             'LOTTERY_MSG_LINE_LOTTERY_MANUAL',
             'LOTTERY_MSG_LINE_REGULAR_MANUAL',
+            'LOTTERY_MSG_LINE_BROADCAST',
         ]);
 
         // Fallback to config defaults if env is empty
@@ -3500,6 +3515,7 @@ Route::prefix('admin')->name('admin.')->group(function () use (
         if (empty($settings['LOTTERY_MSG_FB_REGULAR'])) $settings['LOTTERY_MSG_FB_REGULAR'] = config('services.lottery.fb_template_regular');
         if (empty($settings['LOTTERY_MSG_LINE_LOTTERY_MANUAL'])) $settings['LOTTERY_MSG_LINE_LOTTERY_MANUAL'] = config('services.lottery.line_template_lottery_manual');
         if (empty($settings['LOTTERY_MSG_LINE_REGULAR_MANUAL'])) $settings['LOTTERY_MSG_LINE_REGULAR_MANUAL'] = config('services.lottery.line_template_regular_manual');
+        if (empty($settings['LOTTERY_MSG_LINE_BROADCAST'])) $settings['LOTTERY_MSG_LINE_BROADCAST'] = config('services.lottery.line_template_broadcast');
 
         return view('admin.auto-messages', compact('settings'));
     })->name('auto-messages');
@@ -3518,6 +3534,7 @@ Route::prefix('admin')->name('admin.')->group(function () use (
             'lottery_msg_fb_regular' => ['nullable', 'string', 'max:5000'],
             'lottery_msg_line_lottery_manual' => ['nullable', 'string', 'max:5000'],
             'lottery_msg_line_regular_manual' => ['nullable', 'string', 'max:5000'],
+            'lottery_msg_line_broadcast' => ['nullable', 'string', 'max:500'],
         ]);
 
         try {
@@ -3527,6 +3544,7 @@ Route::prefix('admin')->name('admin.')->group(function () use (
             $fbRegular = $data['lottery_msg_fb_regular'] ?? '';
             $lineLotteryManual = $data['lottery_msg_line_lottery_manual'] ?? '';
             $lineRegularManual = $data['lottery_msg_line_regular_manual'] ?? '';
+            $lineBroadcast = $data['lottery_msg_line_broadcast'] ?? '';
 
             $environmentEditor->setMany([
                 'LOTTERY_MSG_FOOTER' => $footer,
@@ -3535,6 +3553,7 @@ Route::prefix('admin')->name('admin.')->group(function () use (
                 'LOTTERY_MSG_FB_REGULAR' => $fbRegular,
                 'LOTTERY_MSG_LINE_LOTTERY_MANUAL' => $lineLotteryManual,
                 'LOTTERY_MSG_LINE_REGULAR_MANUAL' => $lineRegularManual,
+                'LOTTERY_MSG_LINE_BROADCAST' => $lineBroadcast,
             ]);
 
             config()->set('services.lottery.article_footer', $footer);
@@ -3543,6 +3562,7 @@ Route::prefix('admin')->name('admin.')->group(function () use (
             config()->set('services.lottery.fb_template_regular', $fbRegular);
             config()->set('services.lottery.line_template_lottery_manual', $lineLotteryManual);
             config()->set('services.lottery.line_template_regular_manual', $lineRegularManual);
+            config()->set('services.lottery.line_template_broadcast', $lineBroadcast);
 
             Artisan::call('config:clear');
         } catch (\Throwable $e) {
@@ -3893,6 +3913,69 @@ Route::prefix('admin')->name('admin.')->group(function () use (
             ];
         }
 
+        // Merge pending scheduled content revisions (URL-preserving updates) for $planYear
+        $pendingRevisionsByArticleId = collect();
+        if (Schema::hasTable('article_revisions')) {
+            $pendingRevisionsByArticleId = ArticleRevision::query()
+                ->where('status', ArticleRevision::STATUS_PENDING)
+                ->orderBy('scheduled_at')
+                ->get()
+                ->groupBy('article_id');
+
+            $yearRevisions = ArticleRevision::query()
+                ->with('article')
+                ->where('status', ArticleRevision::STATUS_PENDING)
+                ->whereNotNull('scheduled_at')
+                ->whereYear('scheduled_at', $planYear)
+                ->orderBy('scheduled_at')
+                ->get();
+
+            foreach ($yearRevisions as $revision) {
+                if (! $revision->article) {
+                    continue;
+                }
+                $dt = $revision->scheduled_at->copy()->timezone('Asia/Bangkok');
+                $monthNum = (int) $dt->format('n');
+                $dateStr = $dt->format('Y-m-d');
+                $displayTime = $dt->format('H:i');
+
+                // If there is a plan-only row on the exact same date, attach this revision to it
+                // so seasonal refresh dates (e.g. Valentine's Day) show cleanly as 1 row.
+                $mergedIntoPlan = false;
+                if (! empty($unifiedByMonthNum[$monthNum])) {
+                    foreach ($unifiedByMonthNum[$monthNum] as $idx => $existingRow) {
+                        if (
+                            ($existingRow['kind'] ?? null) === 'plan_only'
+                            && ! empty($existingRow['plan'])
+                            && $existingRow['plan']->publish_date->format('Y-m-d') === $dateStr
+                        ) {
+                            $unifiedByMonthNum[$monthNum][$idx]['kind'] = 'scheduled_update';
+                            $unifiedByMonthNum[$monthNum][$idx]['revision'] = $revision;
+                            $unifiedByMonthNum[$monthNum][$idx]['time'] = $displayTime;
+                            $unifiedByMonthNum[$monthNum][$idx]['sort_key'] = $dt->format('Y-m-d H:i');
+                            $mergedIntoPlan = true;
+                            break;
+                        }
+                    }
+                }
+
+                if (! $mergedIntoPlan) {
+                    $unifiedByMonthNum[$monthNum][] = [
+                        'kind' => 'scheduled_update',
+                        'plan' => null,
+                        'article' => null,
+                        'revision' => $revision,
+                        'month_num' => $monthNum,
+                        'month_name' => $thaiMonths[$monthNum],
+                        'date_day' => $dt->format('j'),
+                        'time' => $displayTime,
+                        'type' => 'อัปเดตเนื้อหา',
+                        'sort_key' => $dt->format('Y-m-d H:i'),
+                    ];
+                }
+            }
+        }
+
         ksort($unifiedByMonthNum);
         $unifiedMonthGroups = collect();
         foreach ($unifiedByMonthNum as $monthNum => $rows) {
@@ -3984,7 +4067,8 @@ Route::prefix('admin')->name('admin.')->group(function () use (
             'planYear',
             'lotteryResultsBySlug',
             'unifiedMonthGroups',
-            'undatedUnifiedRows'
+            'undatedUnifiedRows',
+            'pendingRevisionsByArticleId'
         ));
     })->name('articles');
 
@@ -4043,7 +4127,7 @@ Route::prefix('admin')->name('admin.')->group(function () use (
         if ($redirect = $ensureAdmin()) {
             return $redirect;
         }
-        $slug = Str::slug(trim((string) $request->input('slug')));
+        $slug = Article::stripYearFromSlug((string) $request->input('slug'));
         $ignoreId = $request->input('ignore_id');
         
         $exists = Article::query()
@@ -4259,109 +4343,6 @@ Route::prefix('admin')->name('admin.')->group(function () use (
             ->with('status_message', 'สร้างและเผยแพร่บทความหวยงวดล่าสุดเรียบร้อยแล้วครับ!');
     })->name('articles.auto-gen-lottery');
 
-    Route::post('/articles/import-json', function (Request $request) use ($ensureAdmin, $buildArticleSlug, $articleColumnExists) {
-        if ($redirect = $ensureAdmin(User::ROLE_MANAGER)) {
-            return $redirect;
-        }
-
-        $request->validate([
-            'json_data' => ['required', 'string'],
-        ]);
-
-        $data = json_decode($request->input('json_data'), true);
-
-        if (json_last_error() !== JSON_ERROR_NONE) {
-            return back()->withErrors(['json_data' => 'รูปแบบ JSON ไม่ถูกต้อง: ' . json_last_error_msg()]);
-        }
-
-        if (!is_array($data)) {
-            return back()->withErrors(['json_data' => 'ข้อมูลใน JSON ต้องเป็น Array ของบทความ']);
-        }
-
-        $stringValue = static function (mixed $value): ?string {
-            if (is_array($value)) {
-                $value = implode(', ', array_filter(array_map(
-                    static fn (mixed $item): string => trim((string) $item),
-                    $value
-                )));
-            }
-
-            $value = trim((string) ($value ?? ''));
-
-            return $value !== '' ? $value : null;
-        };
-
-        $booleanValue = static function (mixed $value, bool $default): bool {
-            if ($value === null) {
-                return $default;
-            }
-
-            return filter_var($value, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE) ?? $default;
-        };
-
-        $imageGuidelinesValue = static function (mixed $value) use ($stringValue): ?array {
-            if (! is_array($value)) {
-                return null;
-            }
-
-            $guidelines = [
-                'landscape_prompt' => $stringValue($value['landscape_prompt'] ?? null),
-                'square_prompt' => $stringValue($value['square_prompt'] ?? null),
-            ];
-
-            return array_filter($guidelines, static fn (?string $prompt): bool => $prompt !== null) ?: null;
-        };
-
-        // Handle both single object and array of objects
-        $articlesToImport = isset($data['title']) ? [$data] : $data;
-        $count = 0;
-
-        foreach ($articlesToImport as $item) {
-            if (! is_array($item) || empty($item['title'])) {
-                continue;
-            }
-
-            $title = trim((string) $item['title']);
-            $content = (string) ($item['content'] ?? '');
-            $slugInput = $stringValue($item['slug'] ?? null);
-            $slug = $slugInput ? Str::slug($slugInput) : $buildArticleSlug($title);
-            if ($slug === '') {
-                $slug = $buildArticleSlug($title);
-            }
-            
-            // Ensure unique slug
-            $baseSlug = $slug;
-            $suffix = 1;
-            while (Article::where('slug', $slug)->exists()) {
-                $slug = $baseSlug . '-' . $suffix++;
-            }
-
-            $articleData = [
-                'title' => $title,
-                'slug' => $slug,
-                'excerpt' => $stringValue($item['excerpt'] ?? null) ?? Str::limit(strip_tags($content), 160),
-                'content' => $content,
-                'is_published' => $booleanValue($item['is_published'] ?? null, true),
-                'published_at' => isset($item['published_at']) ? Carbon::parse($item['published_at'], 'Asia/Bangkok')->setTimezone(config('app.timezone')) : now(),
-                'is_auto_post' => $booleanValue($item['is_auto_post'] ?? null, false),
-                'author_user_id' => session('admin_user_id'),
-                'meta_description' => $stringValue($item['meta_description'] ?? null),
-                'keywords' => $stringValue($item['keywords'] ?? null),
-                'lsi_keywords' => $stringValue($item['lsi_keywords'] ?? null),
-            ];
-
-            if ($articleColumnExists('image_guidelines')) {
-                $articleData['image_guidelines'] = $imageGuidelinesValue($item['image_guidelines'] ?? null);
-            }
-
-            Article::create($articleData);
-            $count++;
-        }
-
-        return redirect()->route('admin.articles')
-            ->with('status_message', "นำเข้าบทความสำเร็จ $count รายการ");
-    })->name('articles.import-json');
-
     Route::get('/articles/create', function () use ($ensureAdmin) {
         if ($redirect = $ensureAdmin()) {
             return $redirect;
@@ -4566,72 +4547,12 @@ Route::prefix('admin')->name('admin.')->group(function () use (
             return back()->withErrors(['broadcast' => 'บทความนี้ถูก Broadcast ไปแล้ว']);
         }
 
-        $resolveRasterBroadcastImageUrl = static function (?string $candidate): ?string {
-            $candidate = trim((string) $candidate);
-            if ($candidate === '') {
-                return null;
-            }
-
-            $pathOnly = parse_url($candidate, PHP_URL_PATH) ?: $candidate;
-            $ext = strtolower(pathinfo($pathOnly, PATHINFO_EXTENSION));
-
-            // LINE Messaging API rejects SVG images; try matching a raster PNG on disk instead.
-            if ($ext === 'svg') {
-                $relative = Str::startsWith($candidate, ['http://', 'https://'])
-                    ? ltrim(Str::after($pathOnly, '/storage/'), '/')
-                    : ltrim($candidate, '/');
-
-                if ($relative !== '') {
-                    $withoutExt = substr($relative, 0, (int) strrpos($relative, '.'));
-                    $pngCandidates = array_filter([
-                        $withoutExt . '.png',
-                        str_ends_with($withoutExt, '_square') ? substr($withoutExt, 0, -7) . '.png' : null,
-                    ]);
-
-                    foreach ($pngCandidates as $pngPath) {
-                        if (Storage::disk('public')->exists($pngPath)) {
-                            return Storage::disk('public')->url($pngPath);
-                        }
-                    }
-                }
-
-                return null;
-            }
-
-            if (in_array($ext, ['png', 'jpg', 'jpeg'], true)) {
-                return str_starts_with($candidate, 'http')
-                    ? $candidate
-                    : Storage::disk('public')->url($candidate);
-            }
-
-            return null;
-        };
-
-        $manualImageUrl = $resolveRasterBroadcastImageUrl($request->input('manual_image_url'))
-            ?? $resolveRasterBroadcastImageUrl($article->cover_image_square_path)
-            ?? $resolveRasterBroadcastImageUrl($article->cover_image_landscape_path);
-
-        $messages = [];
-        if ($manualImageUrl) {
-            $messages[] = [
-                'type' => 'image',
-                'originalContentUrl' => $manualImageUrl,
-                'previewImageUrl' => $manualImageUrl,
-            ];
-        }
-
-        $messages[] = [
-            'type' => 'text',
-            'text' => "📢 บทความใหม่!\n" . $article->title . "\n\nอ่านเพิ่มเติม: " . route('articles.show', $article->slug),
-        ];
-
-        $log = app(\App\Services\LineNotifier::class)->queueBroadcastMessages(
-            'article_broadcast',
-            $messages,
-            $article
+        $result = app(\App\Services\LineNotifier::class)->broadcastArticle(
+            $article,
+            $request->input('manual_image_url')
         );
 
-        if ($log === null || $log->status === \App\Models\LineNotificationLog::STATUS_FAILED) {
+        if (! ($result['success'] ?? false)) {
             return back()->withErrors(['broadcast' => 'Broadcast ไม่สำเร็จ กรุณาตรวจสอบการตั้งค่า LINE หรือ Logs']);
         }
 
@@ -4692,7 +4613,7 @@ Route::prefix('admin')->name('admin.')->group(function () use (
         ]);
     })->name('articles.share-social');
 
-    Route::post('/articles', function (Request $request) use ($ensureAdmin, $buildArticleSlug, $resolvePlannedArticlePublishedAt, $resolveArticleImageMeta, $sanitizeArticleContent, $articleColumnExists, $ensurePublicStorageLink, $decodeBase64Image, $moveTmpImagesToPermanent, $prepareCardSectionsForStorage) {
+    Route::post('/articles', function (Request $request) use ($ensureAdmin, $buildArticleSlug, $resolvePlannedArticlePublishedAt, $resolveArticleImageMeta, $sanitizeArticleContent, $articleColumnExists, $ensurePublicStorageLink, $decodeBase64Image, $moveTmpImagesToPermanent, $prepareCardSectionsForStorage, $prepareLineBroadcastBubblesForStorage) {
         if ($redirect = $ensureAdmin()) {
             return $redirect;
         }
@@ -4705,6 +4626,13 @@ Route::prefix('admin')->name('admin.')->group(function () use (
             'title' => ['required', 'string', 'max:190'],
             'slug' => ['nullable', 'string', 'max:190', 'regex:/^[a-z0-9]+(?:-[a-z0-9]+)*$/'],
             'excerpt' => ['nullable', 'string'],
+            'fb_post_message' => ['nullable', 'string', 'max:5000'],
+            'line_broadcast_message' => ['nullable', 'string', 'max:' . Article::LINE_BROADCAST_MAX_LENGTH],
+            'line_broadcast_bubbles' => ['nullable', 'array', 'max:' . Article::LINE_BROADCAST_MAX_BUBBLES],
+            'line_broadcast_bubbles.*.type' => ['nullable', 'string', Rule::in(['text', 'image'])],
+            'line_broadcast_bubbles.*.text' => ['nullable', 'string', 'max:' . Article::LINE_BROADCAST_MAX_LENGTH],
+            'line_broadcast_bubbles.*.source' => ['nullable', 'string', Rule::in(['auto_cover', 'cover_square', 'cover_landscape', 'custom'])],
+            'line_broadcast_bubbles.*.image_path' => ['nullable', 'string', 'max:500'],
             'content' => [$isMultiCard ? 'nullable' : 'required', 'string'],
             'meta_description' => ['nullable', 'string', 'max:2000'],
             'keywords' => ['nullable', 'string'],
@@ -4721,6 +4649,8 @@ Route::prefix('admin')->name('admin.')->group(function () use (
             'image_guidelines.landscape_prompt' => ['nullable', 'string'],
             'image_guidelines.square_prompt' => ['nullable', 'string'],
             'is_published' => ['nullable', 'boolean'],
+            'is_auto_post' => ['nullable', 'boolean'],
+            'is_auto_line_broadcast' => ['nullable', 'boolean'],
         ];
 
         if ($isMultiCard) {
@@ -4748,7 +4678,7 @@ Route::prefix('admin')->name('admin.')->group(function () use (
         }
 
         $slugInput = trim((string) ($data['slug'] ?? ''));
-        $slug = $slugInput !== '' ? Str::slug($slugInput) : $buildArticleSlug($data['title']);
+        $slug = $slugInput !== '' ? Article::stripYearFromSlug($slugInput) : $buildArticleSlug($data['title']);
         if ($slug === '') {
             $slug = $buildArticleSlug($data['title']);
         } elseif (Article::query()->where('slug', $slug)->exists()) {
@@ -4838,10 +4768,30 @@ Route::prefix('admin')->name('admin.')->group(function () use (
                 'content' => $content,
                 'meta_description' => trim((string) ($data['meta_description'] ?? '')) ?: null,
                 'is_published' => $isPublished,
+                'is_auto_post' => $request->has('is_auto_post') ? $request->boolean('is_auto_post') : true,
                 'published_at' => $publishedAt,
                 'cover_image_path' => $coverImagePath,
                 'author_user_id' => is_numeric(session('admin_user_id')) ? (int) session('admin_user_id') : null,
             ];
+
+            if ($articleColumnExists('is_auto_line_broadcast')) {
+                $articleData['is_auto_line_broadcast'] = $request->boolean('is_auto_line_broadcast');
+            }
+
+            if ($articleColumnExists('fb_post_message')) {
+                $articleData['fb_post_message'] = trim((string) ($data['fb_post_message'] ?? '')) ?: null;
+            }
+
+            if ($articleColumnExists('line_broadcast_message')) {
+                $articleData['line_broadcast_message'] = trim((string) ($data['line_broadcast_message'] ?? '')) ?: null;
+            }
+
+            if ($articleColumnExists('line_broadcast_bubbles')) {
+                $articleData['line_broadcast_bubbles'] = $prepareLineBroadcastBubblesForStorage(
+                    $data['line_broadcast_bubbles'] ?? null,
+                    $permDir
+                );
+            }
 
             if ($articleColumnExists('layout_type')) {
                 $articleData['layout_type'] = $layoutType;
@@ -4916,7 +4866,14 @@ Route::prefix('admin')->name('admin.')->group(function () use (
             ? null
             : $resolvePlannedArticlePublishedAt($article->slug, $article->title);
 
-        return view('admin.article-edit', compact('article', 'comments', 'plannedPublishedAt'));
+        $pendingRevisions = Schema::hasTable('article_revisions')
+            ? $article->pendingRevisions()->get()
+            : collect();
+        $revisionHistory = Schema::hasTable('article_revisions')
+            ? $article->revisions()->get()
+            : collect();
+
+        return view('admin.article-edit', compact('article', 'comments', 'plannedPublishedAt', 'pendingRevisions', 'revisionHistory'));
     })->name('articles.edit');
 
     Route::post('/articles/{article}/toggle-publish', function (Article $article) use ($ensureAdmin) {
@@ -4939,7 +4896,7 @@ Route::prefix('admin')->name('admin.')->group(function () use (
         return back()->with('status_message', 'เผยแพร่บทความเรียบร้อย');
     })->name('articles.toggle-publish');
 
-    Route::post('/content-media/{article}', function (Request $request, Article $article) use ($ensureAdmin, $buildArticleSlug, $resolvePlannedArticlePublishedAt, $resolveArticleImageMeta, $sanitizeArticleContent, $articleColumnExists, $ensurePublicStorageLink, $decodeBase64Image, $moveTmpImagesToPermanent, $prepareCardSectionsForStorage) {
+    Route::post('/content-media/{article}', function (Request $request, Article $article) use ($ensureAdmin, $buildArticleSlug, $resolvePlannedArticlePublishedAt, $resolveArticleImageMeta, $sanitizeArticleContent, $articleColumnExists, $ensurePublicStorageLink, $decodeBase64Image, $moveTmpImagesToPermanent, $prepareCardSectionsForStorage, $prepareLineBroadcastBubblesForStorage) {
         if ($redirect = $ensureAdmin()) {
             return $redirect;
         }
@@ -4970,6 +4927,13 @@ Route::prefix('admin')->name('admin.')->group(function () use (
                 Rule::unique('articles', 'slug')->ignore($article->id),
             ],
             'excerpt' => ['nullable', 'string'],
+            'fb_post_message' => ['nullable', 'string', 'max:5000'],
+            'line_broadcast_message' => ['nullable', 'string', 'max:' . Article::LINE_BROADCAST_MAX_LENGTH],
+            'line_broadcast_bubbles' => ['nullable', 'array', 'max:' . Article::LINE_BROADCAST_MAX_BUBBLES],
+            'line_broadcast_bubbles.*.type' => ['nullable', 'string', Rule::in(['text', 'image'])],
+            'line_broadcast_bubbles.*.text' => ['nullable', 'string', 'max:' . Article::LINE_BROADCAST_MAX_LENGTH],
+            'line_broadcast_bubbles.*.source' => ['nullable', 'string', Rule::in(['auto_cover', 'cover_square', 'cover_landscape', 'custom'])],
+            'line_broadcast_bubbles.*.image_path' => ['nullable', 'string', 'max:500'],
             'content' => [$isMultiCard ? 'nullable' : 'required', 'string'],
             'meta_description' => ['nullable', 'string', 'max:2000'],
             'keywords' => ['nullable', 'string'],
@@ -4987,6 +4951,7 @@ Route::prefix('admin')->name('admin.')->group(function () use (
             'image_guidelines.square_prompt' => ['nullable', 'string'],
             'is_published' => ['nullable', 'boolean'],
             'is_auto_post' => ['nullable', 'boolean'],
+            'is_auto_line_broadcast' => ['nullable', 'boolean'],
         ];
 
         if ($isMultiCard) {
@@ -5014,7 +4979,7 @@ Route::prefix('admin')->name('admin.')->group(function () use (
         }
 
         $slugInput = trim((string) ($data['slug'] ?? ''));
-        $slug = $slugInput !== '' ? Str::slug($slugInput) : $buildArticleSlug($data['title'], $article->id);
+        $slug = $slugInput !== '' ? Article::stripYearFromSlug($slugInput) : $buildArticleSlug($data['title'], $article->id);
         if ($slug === '') {
             $slug = $buildArticleSlug($data['title'], $article->id);
         }
@@ -5146,6 +5111,25 @@ Route::prefix('admin')->name('admin.')->group(function () use (
                 'published_at' => $publishedAt,
                 'cover_image_path' => $coverImagePath,
             ];
+
+            if ($articleColumnExists('is_auto_line_broadcast')) {
+                $articleData['is_auto_line_broadcast'] = $request->boolean('is_auto_line_broadcast');
+            }
+
+            if ($articleColumnExists('fb_post_message')) {
+                $articleData['fb_post_message'] = trim((string) ($data['fb_post_message'] ?? '')) ?: null;
+            }
+
+            if ($articleColumnExists('line_broadcast_message')) {
+                $articleData['line_broadcast_message'] = trim((string) ($data['line_broadcast_message'] ?? '')) ?: null;
+            }
+
+            if ($articleColumnExists('line_broadcast_bubbles')) {
+                $articleData['line_broadcast_bubbles'] = $prepareLineBroadcastBubblesForStorage(
+                    $data['line_broadcast_bubbles'] ?? null,
+                    $permDir
+                );
+            }
 
             if ($isMultiCard && $articleColumnExists('card_sections')) {
                 $articleData['card_sections'] = $storedCardSections;
@@ -5350,6 +5334,293 @@ Route::prefix('admin')->name('admin.')->group(function () use (
             ->route('admin.articles.edit', $article)
             ->with('status_message', 'Unarchive คอมเมนต์เรียบร้อย');
     })->name('articles.comments.unarchive');
+
+    // Scheduled Content Revisions (URL-preserving updates)
+    Route::get('/articles/{article}/revisions/create', function (Article $article) use ($ensureAdmin) {
+        if ($redirect = $ensureAdmin()) {
+            return $redirect;
+        }
+
+        return view('admin.article-revision-form', [
+            'article' => $article,
+            'revision' => null,
+        ]);
+    })->name('articles.revisions.create');
+
+    Route::post('/articles/{article}/revisions', function (Request $request, Article $article) use ($ensureAdmin, $resolveArticleImageMeta, $sanitizeArticleContent, $prepareCardSectionsForStorage) {
+        if ($redirect = $ensureAdmin()) {
+            return $redirect;
+        }
+
+        $layoutType = Article::normalizeLayoutType((string) $request->input('layout_type', Article::LAYOUT_STANDARD));
+        $isMultiCard = $layoutType === Article::LAYOUT_MULTI_CARD;
+
+        $rules = [
+            'scheduled_at' => ['required', 'date'],
+            'change_note' => ['nullable', 'string', 'max:255'],
+            'is_auto_post' => ['nullable', 'boolean'],
+            'layout_type' => ['required', Rule::in(Article::layoutTypes())],
+            'title' => ['required', 'string', 'max:190'],
+            'excerpt' => ['nullable', 'string'],
+            'content' => [$isMultiCard ? 'nullable' : 'required', 'string'],
+            'content_multi' => ['nullable', 'string'],
+            'meta_description' => ['nullable', 'string', 'max:2000'],
+            'keywords' => ['nullable', 'string'],
+            'lsi_keywords' => ['nullable', 'string'],
+            'recommended_numbers_heading' => ['nullable', 'string', 'max:255'],
+            'recommended_number_groups' => ['nullable', 'array'],
+            'land_path' => ['nullable', 'string', 'max:500'],
+            'sq_path' => ['nullable', 'string', 'max:500'],
+        ];
+
+        if ($isMultiCard) {
+            $rules['card_sections'] = ['required', 'array', 'min:1'];
+        }
+
+        $data = $request->validate($rules);
+
+        $scheduledAt = Carbon::parse($data['scheduled_at'], 'Asia/Bangkok')->setTimezone(config('app.timezone'));
+        $imageDate = $scheduledAt->copy()->setTimezone('Asia/Bangkok');
+        $imageMeta = $resolveArticleImageMeta($article->slug, $imageDate);
+
+        $cardSections = null;
+        if ($isMultiCard) {
+            $cardSections = $prepareCardSectionsForStorage($data['card_sections'] ?? null, $imageMeta['directory']);
+            if ($cardSections === null || $cardSections === []) {
+                throw ValidationException::withMessages([
+                    'card_sections' => 'กรุณากรอกข้อมูลการ์ดอย่างน้อย 1 การ์ดสำหรับบทความหลายรูป',
+                ]);
+            }
+        }
+
+        $moveCoverIfTmp = static function (?string $path, string $suffix) use ($imageMeta): ?string {
+            $path = trim((string) $path);
+            if ($path === '') {
+                return null;
+            }
+            if (Str::startsWith($path, 'articles/tmp/') && Storage::disk('public')->exists($path)) {
+                $ext = strtolower(pathinfo($path, PATHINFO_EXTENSION) ?: 'png');
+                $dest = rtrim($imageMeta['directory'], '/') . '/' . $imageMeta['filename'] . $suffix . '_' . time() . '.' . $ext;
+                Storage::disk('public')->makeDirectory(dirname($dest));
+                Storage::disk('public')->move($path, $dest);
+                return $dest;
+            }
+            return $path;
+        };
+
+        $landPath = $moveCoverIfTmp($data['land_path'] ?? null, '_cover');
+        $sqPath = $moveCoverIfTmp($data['sq_path'] ?? null, '');
+        $coverPath = $isMultiCard ? ($landPath ?: $sqPath) : ($sqPath ?: $landPath);
+
+        $rawContent = $isMultiCard ? (string) ($data['content_multi'] ?? '') : (string) ($data['content'] ?? '');
+        $sanitizedContent = $rawContent !== '' ? $sanitizeArticleContent($rawContent) : '';
+
+        $revision = ArticleRevision::query()->create([
+            'article_id' => $article->id,
+            'status' => ArticleRevision::STATUS_PENDING,
+            'scheduled_at' => $scheduledAt,
+            'is_auto_post' => $request->boolean('is_auto_post'),
+            'change_note' => $data['change_note'] ?? null,
+            'layout_type' => $layoutType,
+            'title' => $data['title'],
+            'excerpt' => $data['excerpt'] ?? null,
+            'content' => $sanitizedContent,
+            'card_sections' => $cardSections,
+            'cover_image_path' => $coverPath,
+            'cover_image_landscape_path' => $landPath,
+            'cover_image_square_path' => $sqPath,
+            'meta_description' => $data['meta_description'] ?? null,
+            'keywords' => $data['keywords'] ?? null,
+            'lsi_keywords' => $data['lsi_keywords'] ?? null,
+            'recommended_numbers_heading' => $data['recommended_numbers_heading'] ?? null,
+            'recommended_number_groups' => $isMultiCard
+                ? null
+                : Article::normalizeRecommendedNumberGroups($data['recommended_number_groups'] ?? null),
+            'created_by_user_id' => is_numeric(session('admin_user_id')) ? (int) session('admin_user_id') : null,
+        ]);
+
+        return redirect()
+            ->route('admin.articles.edit', $article)
+            ->with('status_message', 'บันทึกคิวอัปเดตบทความลง URL เดิมเรียบร้อย (กำหนดอัปเดต ' . $revision->scheduled_at->copy()->timezone('Asia/Bangkok')->format('d/m/Y H:i') . ')');
+    })->name('articles.revisions.store');
+
+    Route::get('/article-revisions/{revision}/edit', function (ArticleRevision $revision) use ($ensureAdmin) {
+        if ($redirect = $ensureAdmin()) {
+            return $redirect;
+        }
+
+        if (! $revision->isPending()) {
+            return redirect()
+                ->route('admin.articles.edit', $revision->article_id)
+                ->withErrors(['revision' => 'สามารถแก้ไขได้เฉพาะคิวอัปเดตที่ยังไม่ถูกนำไปใช้งานเท่านั้น']);
+        }
+
+        $revision->load('article');
+
+        return view('admin.article-revision-form', [
+            'article' => $revision->article,
+            'revision' => $revision,
+        ]);
+    })->name('article-revisions.edit');
+
+    Route::post('/article-revisions/{revision}', function (Request $request, ArticleRevision $revision) use ($ensureAdmin, $resolveArticleImageMeta, $sanitizeArticleContent, $prepareCardSectionsForStorage) {
+        if ($redirect = $ensureAdmin()) {
+            return $redirect;
+        }
+
+        if (! $revision->isPending()) {
+            return redirect()
+                ->route('admin.articles.edit', $revision->article_id)
+                ->withErrors(['revision' => 'ไม่สามารถแก้ไขคิวอัปเดตที่ดำเนินการไปแล้วได้']);
+        }
+
+        $revision->load('article');
+        $article = $revision->article;
+
+        $layoutType = Article::normalizeLayoutType((string) $request->input('layout_type', $revision->layout_type));
+        $isMultiCard = $layoutType === Article::LAYOUT_MULTI_CARD;
+
+        $rules = [
+            'scheduled_at' => ['required', 'date'],
+            'change_note' => ['nullable', 'string', 'max:255'],
+            'is_auto_post' => ['nullable', 'boolean'],
+            'layout_type' => ['required', Rule::in(Article::layoutTypes())],
+            'title' => ['required', 'string', 'max:190'],
+            'excerpt' => ['nullable', 'string'],
+            'content' => [$isMultiCard ? 'nullable' : 'required', 'string'],
+            'content_multi' => ['nullable', 'string'],
+            'meta_description' => ['nullable', 'string', 'max:2000'],
+            'keywords' => ['nullable', 'string'],
+            'lsi_keywords' => ['nullable', 'string'],
+            'recommended_numbers_heading' => ['nullable', 'string', 'max:255'],
+            'recommended_number_groups' => ['nullable', 'array'],
+            'land_path' => ['nullable', 'string', 'max:500'],
+            'sq_path' => ['nullable', 'string', 'max:500'],
+        ];
+
+        if ($isMultiCard) {
+            $rules['card_sections'] = ['required', 'array', 'min:1'];
+        }
+
+        $data = $request->validate($rules);
+
+        $scheduledAt = Carbon::parse($data['scheduled_at'], 'Asia/Bangkok')->setTimezone(config('app.timezone'));
+        $imageDate = $scheduledAt->copy()->setTimezone('Asia/Bangkok');
+        $imageMeta = $resolveArticleImageMeta($article->slug, $imageDate);
+
+        $cardSections = null;
+        if ($isMultiCard) {
+            $cardSections = $prepareCardSectionsForStorage($data['card_sections'] ?? null, $imageMeta['directory']);
+            if ($cardSections === null || $cardSections === []) {
+                throw ValidationException::withMessages([
+                    'card_sections' => 'กรุณากรอกข้อมูลการ์ดอย่างน้อย 1 การ์ดสำหรับบทความหลายรูป',
+                ]);
+            }
+        }
+
+        $moveCoverIfTmp = static function (?string $path, string $suffix) use ($imageMeta): ?string {
+            $path = trim((string) $path);
+            if ($path === '') {
+                return null;
+            }
+            if (Str::startsWith($path, 'articles/tmp/') && Storage::disk('public')->exists($path)) {
+                $ext = strtolower(pathinfo($path, PATHINFO_EXTENSION) ?: 'png');
+                $dest = rtrim($imageMeta['directory'], '/') . '/' . $imageMeta['filename'] . $suffix . '_' . time() . '.' . $ext;
+                Storage::disk('public')->makeDirectory(dirname($dest));
+                Storage::disk('public')->move($path, $dest);
+                return $dest;
+            }
+            return $path;
+        };
+
+        $landPath = $moveCoverIfTmp($data['land_path'] ?? null, '_cover');
+        $sqPath = $moveCoverIfTmp($data['sq_path'] ?? null, '');
+        $coverPath = $isMultiCard ? ($landPath ?: $sqPath) : ($sqPath ?: $landPath);
+
+        $rawContent = $isMultiCard ? (string) ($data['content_multi'] ?? '') : (string) ($data['content'] ?? '');
+        $sanitizedContent = $rawContent !== '' ? $sanitizeArticleContent($rawContent) : '';
+
+        $revision->update([
+            'scheduled_at' => $scheduledAt,
+            'is_auto_post' => $request->boolean('is_auto_post'),
+            'change_note' => $data['change_note'] ?? null,
+            'layout_type' => $layoutType,
+            'title' => $data['title'],
+            'excerpt' => $data['excerpt'] ?? null,
+            'content' => $sanitizedContent,
+            'card_sections' => $cardSections,
+            'cover_image_path' => $coverPath,
+            'cover_image_landscape_path' => $landPath,
+            'cover_image_square_path' => $sqPath,
+            'meta_description' => $data['meta_description'] ?? null,
+            'keywords' => $data['keywords'] ?? null,
+            'lsi_keywords' => $data['lsi_keywords'] ?? null,
+            'recommended_numbers_heading' => $data['recommended_numbers_heading'] ?? null,
+            'recommended_number_groups' => $isMultiCard
+                ? null
+                : Article::normalizeRecommendedNumberGroups($data['recommended_number_groups'] ?? null),
+        ]);
+
+        return redirect()
+            ->route('admin.articles.edit', $article)
+            ->with('status_message', 'อัปเดตคิวฉบับปรับปรุงเรียบร้อย');
+    })->name('article-revisions.update');
+
+    Route::get('/article-revisions/{revision}/preview', function (ArticleRevision $revision) use ($ensureAdmin) {
+        if ($redirect = $ensureAdmin()) {
+            return $redirect;
+        }
+
+        $revision->load('article');
+        $previewArticle = $revision->toPreviewArticle();
+
+        return view('articles.show', [
+            'article' => $previewArticle,
+            'lotteryResult' => null,
+            'previewRevision' => $revision,
+        ]);
+    })->name('article-revisions.preview');
+
+    Route::post('/article-revisions/{revision}/apply-now', function (ArticleRevision $revision) use ($ensureAdmin) {
+        if ($redirect = $ensureAdmin(User::ROLE_MANAGER)) {
+            return $redirect;
+        }
+
+        $updated = $revision->applyToArticle();
+        if (! $updated) {
+            return back()->withErrors(['revision' => 'ไม่สามารถอัปเดตฉบับนี้ได้ (อาจถูกดำเนินการไปแล้ว)']);
+        }
+
+        return redirect()
+            ->route('admin.articles.edit', $updated)
+            ->with('status_message', 'อัปเดตเนื้อหาใหม่ลง URL เดิม (/articles/' . $updated->slug . ') เรียบร้อยแล้ว');
+    })->name('article-revisions.apply-now');
+
+    Route::post('/article-revisions/{revision}/rollback', function (ArticleRevision $revision) use ($ensureAdmin) {
+        if ($redirect = $ensureAdmin(User::ROLE_MANAGER)) {
+            return $redirect;
+        }
+
+        $restored = $revision->rollbackArticle();
+        if (! $restored) {
+            return back()->withErrors(['revision' => 'ไม่พบข้อมูลสำรองสำหรับย้อนกลับฉบับนี้']);
+        }
+
+        return redirect()
+            ->route('admin.articles.edit', $restored)
+            ->with('status_message', 'ย้อนกลับเนื้อหาบทความไปยังฉบับก่อนอัปเดตเรียบร้อยแล้ว');
+    })->name('article-revisions.rollback');
+
+    Route::delete('/article-revisions/{revision}', function (ArticleRevision $revision) use ($ensureAdmin) {
+        if ($redirect = $ensureAdmin(User::ROLE_MANAGER)) {
+            return $redirect;
+        }
+
+        $articleId = $revision->article_id;
+        $revision->delete();
+
+        return back()->with('status_message', 'ลบคิวอัปเดตบทความเรียบร้อยแล้ว');
+    })->name('article-revisions.destroy');
 
 
     Route::get('/comments', function () use ($ensureAdmin) {
@@ -6002,6 +6273,10 @@ Route::post('/direct-save-article/{article}', function (Request $request, Articl
         'is_pinned' => $request->boolean('is_pinned'),
         'published_at' => $publishedAt,
     ];
+
+    if ($articleColumnExists('is_auto_line_broadcast')) {
+        $articleData['is_auto_line_broadcast'] = $request->boolean('is_auto_line_broadcast');
+    }
 
     if ($articleColumnExists('keywords')) {
         $articleData['keywords'] = trim((string) ($data['keywords'] ?? '')) ?: null;

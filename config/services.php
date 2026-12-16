@@ -98,6 +98,8 @@ return [
         'line_template_lottery_manual' => env('LOTTERY_MSG_LINE_LOTTERY_MANUAL', "ตรวจสลากกินแบ่งรัฐบาล\nงวดประจำวันที่ {thai_draw_date}\n\nใครถูกรางวัลกันบ้าง โชคดี ร่ำรวย รับทรัพย์ กันทุกคน ครับ 🙏🙏🙏\n\nสนใจเปลี่ยนเบอร์เสริมด้านการเงิน\nTel : 0963232656, 0963232665\nLine : @supernumber\n\n{article_url}"),
         // ใช้สำหรับ LINE share บทความทั่วไป (manual) — แค่ชื่อ + excerpt + URL ไม่มีรูป
         'line_template_regular_manual' => env('LOTTERY_MSG_LINE_REGULAR_MANUAL', "📝 บทความใหม่\n{title}\n\n{excerpt}\n\n{article_url}"),
+        // ใช้สำหรับ Broadcast บทความไปยัง LINE OA (ถึงผู้ติดตามทั้งหมด) เมื่อบทความไม่ได้ระบุข้อความเฉพาะ
+        'line_template_broadcast' => env('LOTTERY_MSG_LINE_BROADCAST', "บทความใหม่!\n{title}\n\nอ่านเพิ่มเติม: {article_url}"),
     ],
 
 ];

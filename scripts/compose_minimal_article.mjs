@@ -75,6 +75,11 @@ if (!bgPath || !outputPath) {
 const headline = args.headline ?? '';
 const subtitle = args.subtitle ?? '';
 const badge = args.badge ?? '';
+const kicker = args.kicker ?? '';
+const headlineSize = args['headline-size'] ? Number(args['headline-size']) : null;
+const subtitleSize = args['subtitle-size'] ? Number(args['subtitle-size']) : null;
+const badgeSize = args['badge-size'] ? Number(args['badge-size']) : null;
+const heroTop = args['hero-top'] ? Number(args['hero-top']) : null;
 
 const width = mode === 'landscape' ? 1582 : 1254;
 const height = mode === 'landscape' ? 994 : 1254;
@@ -162,111 +167,124 @@ const html = `<!DOCTYPE html>
   /* Thin gold inner frame (Minimal / กรอบบาง) */
   .gold-frame {
     position: absolute;
-    inset: ${isLandscape ? '24px' : '26px'};
-    border: 1.5px solid rgba(226, 189, 117, 0.62);
+    inset: ${isLandscape ? '22px' : '24px'};
+    border: 1.5px solid rgba(226, 189, 117, 0.68);
     pointer-events: none;
     z-index: 4;
   }
 
-  /* Top brand header */
+  .gold-frame-inner {
+    position: absolute;
+    inset: ${isLandscape ? '30px' : '32px'};
+    border: 1px solid rgba(226, 189, 117, 0.30);
+    pointer-events: none;
+    z-index: 4;
+  }
+
+  /* Top brand header: [S] square gold mark ONLY flanked by thin gold lines */
   .brand-header {
     position: absolute;
-    top: ${isLandscape ? '44px' : '48px'};
-    left: ${isLandscape ? '64px' : '64px'};
-    right: ${isLandscape ? '64px' : '64px'};
+    top: ${isLandscape ? '52px' : '56px'};
+    left: ${isLandscape ? '76px' : '72px'};
+    right: ${isLandscape ? '76px' : '72px'};
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 24px;
+    gap: 22px;
     z-index: 5;
   }
 
   .brand-line {
     flex: 1;
     height: 1px;
-    background: linear-gradient(90deg, rgba(226, 189, 117, 0.05), rgba(226, 189, 117, 0.65));
+    background: linear-gradient(90deg, rgba(226, 189, 117, 0.12), rgba(226, 189, 117, 0.72));
   }
 
   .brand-line.right {
-    background: linear-gradient(90deg, rgba(226, 189, 117, 0.65), rgba(226, 189, 117, 0.05));
+    background: linear-gradient(90deg, rgba(226, 189, 117, 0.72), rgba(226, 189, 117, 0.12));
   }
 
   .brand-logo {
     display: flex;
-    flex-direction: column;
     align-items: center;
-    gap: 6px;
+    justify-content: center;
   }
 
   .brand-mark {
-    width: ${isLandscape ? '42px' : '46px'};
-    height: ${isLandscape ? '42px' : '46px'};
-    border: 2px solid #e5c074;
+    width: ${isLandscape ? '64px' : '72px'};
+    height: ${isLandscape ? '64px' : '72px'};
+    border: 2.5px solid #e5c074;
+    border-radius: 6px;
     background: rgba(20, 14, 24, 0.72);
     display: flex;
     align-items: center;
     justify-content: center;
     font-family: 'Kanit', sans-serif;
-    font-size: ${isLandscape ? '24px' : '26px'};
+    font-size: ${isLandscape ? '38px' : '42px'};
     font-weight: 700;
     color: #f3d58d;
-    letter-spacing: 0.04em;
-  }
-
-  .brand-name {
-    font-family: 'Kanit', sans-serif;
-    font-size: ${isLandscape ? '15px' : '16px'};
-    font-weight: 700;
-    letter-spacing: 0.22em;
-    color: #f3d58d;
-    text-shadow: 0 2px 10px rgba(0, 0, 0, 0.65);
+    letter-spacing: 0.02em;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
   }
 
   /* Center-top typography block */
   .hero-text {
     position: absolute;
-    top: ${isLandscape ? '156px' : '188px'};
-    left: ${isLandscape ? '80px' : '64px'};
-    right: ${isLandscape ? '80px' : '64px'};
+    top: ${heroTop ?? (isLandscape ? 148 : 172)}px;
+    left: ${isLandscape ? '76px' : '60px'};
+    right: ${isLandscape ? '76px' : '60px'};
     text-align: center;
     z-index: 5;
   }
 
+  .kicker {
+    display: inline-block;
+    margin-bottom: ${isLandscape ? '12px' : '14px'};
+    padding: 6px 24px;
+    border-radius: 999px;
+    background: rgba(24, 14, 32, 0.58);
+    border: 1px solid rgba(235, 198, 120, 0.55);
+    color: #f6dca0;
+    font-size: ${isLandscape ? '22px' : '22px'};
+    font-weight: 600;
+    letter-spacing: 0.06em;
+  }
+
   .headline {
-    font-size: ${isLandscape ? '76px' : '74px'};
+    font-size: ${headlineSize ?? (isLandscape ? 72 : 68)}px;
     font-weight: 700;
-    line-height: 1.15;
-    background: linear-gradient(180deg, #fff6dc 0%, #f3cf80 55%, #d69c3e 100%);
+    line-height: 1.16;
+    background: linear-gradient(180deg, #fff8e4 0%, #f4d284 55%, #d89e40 100%);
     -webkit-background-clip: text;
     -webkit-text-fill-color: transparent;
-    filter: drop-shadow(0 6px 18px rgba(0, 0, 0, 0.75));
+    filter: drop-shadow(0 6px 18px rgba(0, 0, 0, 0.78));
     letter-spacing: 0.01em;
   }
 
   .subtitle {
-    margin-top: ${isLandscape ? '10px' : '14px'};
-    font-size: ${isLandscape ? '38px' : '38px'};
+    margin-top: ${isLandscape ? '10px' : '12px'};
+    font-size: ${subtitleSize ?? (isLandscape ? 36 : 35)}px;
     font-weight: 600;
-    line-height: 1.3;
+    line-height: 1.32;
     color: #fff7ea;
-    text-shadow: 0 4px 16px rgba(0, 0, 0, 0.8);
+    text-shadow: 0 4px 16px rgba(0, 0, 0, 0.82);
   }
 
   .divider {
-    width: 140px;
-    height: 2px;
-    margin: ${isLandscape ? '18px auto 18px' : '22px auto 22px'};
+    width: 160px;
+    height: 1.5px;
+    margin: ${isLandscape ? '16px auto 16px' : '20px auto 20px'};
     background: linear-gradient(90deg, transparent, #e8c273, transparent);
   }
 
   .badge {
     display: inline-block;
-    padding: ${isLandscape ? '12px 34px' : '13px 34px'};
+    padding: ${isLandscape ? '10px 30px' : '11px 28px'};
     border-radius: 999px;
-    background: rgba(24, 15, 32, 0.78);
-    border: 1.5px solid rgba(235, 198, 120, 0.85);
+    background: rgba(24, 15, 32, 0.76);
+    border: 1.5px solid rgba(235, 198, 120, 0.82);
     color: #fce2a6;
-    font-size: ${isLandscape ? '30px' : '30px'};
+    font-size: ${badgeSize ?? (isLandscape ? 27 : 26)}px;
     font-weight: 600;
     letter-spacing: 0.02em;
     box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
@@ -306,17 +324,18 @@ const html = `<!DOCTYPE html>
     <img class="bg-img" src="${bgUri}" alt="background" />
     <div class="overlay"></div>
     <div class="gold-frame"></div>
+    <div class="gold-frame-inner"></div>
 
     <div class="brand-header">
       <div class="brand-line"></div>
       <div class="brand-logo">
         <div class="brand-mark">S</div>
-        <div class="brand-name">SUPERNUMBER</div>
       </div>
       <div class="brand-line right"></div>
     </div>
 
     <div class="hero-text">
+      ${kicker ? `<div class="kicker">${escapeHtml(kicker)}</div>` : ''}
       ${headline ? `<div class="headline">${escapeHtml(headline)}</div>` : ''}
       ${subtitle ? `<div class="subtitle">${escapeHtml(subtitle)}</div>` : ''}
       ${badge ? `<div class="divider"></div><div class="badge">${escapeHtml(badge)}</div>` : ''}

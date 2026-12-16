@@ -133,6 +133,8 @@ class AdminArticlesUnifiedTableTest extends TestCase
 
     public function test_non_manager_admin_still_sees_standard_articles_table(): void
     {
+        Article::query()->delete();
+
         $admin = User::factory()->create([
             'username' => 'admin-standard-table',
             'role' => User::ROLE_ADMIN,
@@ -195,5 +197,136 @@ class AdminArticlesUnifiedTableTest extends TestCase
 
         $response->assertOk();
         $response->assertSee($path, false);
+    }
+
+    public function test_scheduled_and_published_articles_show_auto_share_channel_badges(): void
+    {
+        $manager = User::factory()->create([
+            'username' => 'manager-auto-share-badges',
+            'role' => User::ROLE_MANAGER,
+            'is_active' => true,
+        ]);
+
+        // 1. Scheduled with auto-post + auto LINE OA broadcast enabled
+        Article::query()->create([
+            'title' => 'บทความรอเผยแพร่พร้อมแชร์อัตโนมัติ',
+            'slug' => 'scheduled-auto-post-on',
+            'excerpt' => 'สรุป',
+            'content' => '<p>เนื้อหา</p>',
+            'is_published' => false,
+            'is_auto_post' => true,
+            'is_auto_line_broadcast' => true,
+            'published_at' => Carbon::create(2027, 8, 10, 9, 0, 0, 'Asia/Bangkok'),
+        ]);
+
+        // 2. Scheduled website-only (auto-post disabled)
+        Article::query()->create([
+            'title' => 'บทความรอเผยแพร่เฉพาะเว็บ',
+            'slug' => 'scheduled-auto-post-off',
+            'excerpt' => 'สรุป',
+            'content' => '<p>เนื้อหา</p>',
+            'is_published' => true,
+            'is_auto_post' => false,
+            'is_auto_line_broadcast' => false,
+            'published_at' => Carbon::create(2027, 8, 11, 9, 0, 0, 'Asia/Bangkok'),
+        ]);
+
+        // 3. Published in the past with notified_at & is_line_broadcasted
+        Article::query()->create([
+            'title' => 'บทความเผยแพร่แล้วและแจ้งแชร์แล้ว',
+            'slug' => 'published-notified-broadcasted',
+            'excerpt' => 'สรุป',
+            'content' => '<p>เนื้อหา</p>',
+            'is_published' => true,
+            'is_auto_post' => true,
+            'is_line_broadcasted' => true,
+            'notified_at' => Carbon::create(2026, 8, 1, 9, 1, 0, 'Asia/Bangkok'),
+            'published_at' => Carbon::create(2026, 8, 1, 9, 0, 0, 'Asia/Bangkok'),
+        ]);
+
+        // 4. Published in the past without broadcast yet
+        Article::query()->create([
+            'title' => 'บทความเผยแพร่แล้วแต่ยังไม่ Broadcast',
+            'slug' => 'published-not-broadcasted',
+            'excerpt' => 'สรุป',
+            'content' => '<p>เนื้อหา</p>',
+            'is_published' => true,
+            'is_auto_post' => true,
+            'is_line_broadcasted' => false,
+            'published_at' => Carbon::create(2026, 8, 2, 9, 0, 0, 'Asia/Bangkok'),
+        ]);
+
+        $session = [
+            'admin_authenticated' => true,
+            'admin_user_id' => $manager->id,
+            'admin_user_name' => $manager->name,
+            'admin_user_role' => $manager->role,
+        ];
+
+        $scheduledResponse = $this
+            ->withSession($session)
+            ->get(route('admin.articles', ['plan_year' => 2027]));
+
+        $scheduledResponse->assertOk();
+        $scheduledResponse->assertSee('FB + LINE กลุ่ม: เปิด');
+        $scheduledResponse->assertSee('FB + LINE กลุ่ม: ปิด');
+        $scheduledResponse->assertSee('Broadcast OA: เปิด');
+        $scheduledResponse->assertSee('Broadcast OA: ปิด');
+
+        $publishedResponse = $this
+            ->withSession($session)
+            ->get(route('admin.articles', ['plan_year' => 2026]));
+
+        $publishedResponse->assertOk();
+        $publishedResponse->assertSee('แจ้งแชร์แล้ว');
+        $publishedResponse->assertSee('Broadcast OA: ส่งแล้ว');
+        $publishedResponse->assertSee('Broadcast OA: ยังไม่ส่ง');
+    }
+
+    public function test_manager_can_toggle_auto_line_broadcast_when_creating_and_updating_article(): void
+    {
+        $manager = User::factory()->create([
+            'username' => 'manager-toggle-broadcast',
+            'role' => User::ROLE_MANAGER,
+            'is_active' => true,
+        ]);
+
+        $session = [
+            'admin_authenticated' => true,
+            'admin_user_id' => $manager->id,
+            'admin_user_name' => $manager->name,
+            'admin_user_role' => $manager->role,
+        ];
+
+        $this->withSession($session)
+            ->post(route('admin.articles.store'), [
+                'layout_type' => Article::LAYOUT_STANDARD,
+                'title' => 'บทความทดสอบตั้งค่า Broadcast',
+                'slug' => 'article-broadcast-toggle-test',
+                'content' => '<p>เนื้อหาทดสอบ</p>',
+                'is_published' => '1',
+                'is_auto_post' => '1',
+                'is_auto_line_broadcast' => '1',
+                'published_at' => '2027-09-01T09:00',
+            ])
+            ->assertRedirect(route('admin.articles'));
+
+        $article = Article::query()->where('slug', 'article-broadcast-toggle-test')->firstOrFail();
+        $this->assertTrue((bool) $article->is_auto_line_broadcast);
+        $this->assertTrue((bool) $article->is_auto_post);
+
+        $this->withSession($session)
+            ->post(route('admin.articles.update', $article), [
+                'title' => 'บทความทดสอบตั้งค่า Broadcast',
+                'slug' => 'article-broadcast-toggle-test',
+                'content' => '<p>เนื้อหาทดสอบอัปเดต</p>',
+                'is_published' => '1',
+                'is_auto_post' => '1',
+                'is_auto_line_broadcast' => '0',
+                'published_at' => '2027-09-01T09:00',
+            ])
+            ->assertRedirect(route('admin.articles'));
+
+        $this->assertFalse((bool) $article->refresh()->is_auto_line_broadcast);
     }
 }

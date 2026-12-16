@@ -440,6 +440,36 @@ LOTTERY_MSG_LINE_REGULAR_MANUAL=... # LINE message สำหรับบทค�
 
 ---
 
+## บทความวันวิสาขบูชา พ.ศ. 2570 (`visakha-bucha-day-2570`)
+
+- **วันที่สร้าง:** 13 ธันวาคม 2026
+- **ชื่อบทความ (Title):** `วันวิสาขบูชา ขึ้น 15 ค่ำ เดือน 6 (20 พฤษภาคม 2570) น้อมรำลึกวันประสูติ ตรัสรู้ ปรินิพพาน พร้อมคู่เลขมงคลสายบุญ`
+- **วันเวลาเผยแพร่อัตโนมัติ:** `2027-05-20 09:00` (`Asia/Bangkok`) | ประเภท `วันสำคัญ` | `is_published: false`, `is_auto_post: true`
+- **Slug:** `visakha-bucha-day-2570`
+- **เนื้อหา:** ความสำคัญของวันวิสาขบูชา วันสำคัญสากลของโลก และเหตุการณ์มหัศจรรย์ 3 ประการ (ประสูติ ตรัสรู้ ปรินิพพาน), หลักธรรมอริยสัจ 4 ความกตัญญู และอัปปมาทธรรม, แนวทางทำบุญตักบาตร-รักษาศีล-เวียนเทียน, ตารางเจาะลึกคู่เลขมงคลสายบุญและสติปัญญา (`59/95`, `45/54`, `15/51`, `55`, `56/65`) พร้อมกลุ่มเบอร์แนะนำอัตโนมัติท้ายบทความ
+- **รูปภาพปก (Single Source of Truth ใน `storage/app/public/articles/2027/visakha-bucha-day-2570/`, กรอบบาง Minimal + โลโก้ `[S]` + ฟอนต์ Kanit เท่านั้น):**
+  - Landscape (`1582×994`): `articles/2027/visakha-bucha-day-2570/visakha-bucha-day-2570_cover.png`
+  - Square (`1254×1254`): `articles/2027/visakha-bucha-day-2570/visakha-bucha-day-2570.png`
+- **Seeder / Migration:** `Database\Seeders\VisakhaBucha2570ArticleSeeder` และ `database/migrations/2026_12_13_132000_seed_visakha_bucha_2570_article.php` (ซิงค์วันที่ `article_plans` ของวันวิสาขบูชา พ.ศ. 2570 เป็นวันที่จริง `2027-05-20` และอัปเดตสถานะเป็น `done`)
+- **Feature Test:** `tests/Feature/VisakhaBucha2570ArticleSeederTest.php`
+
+---
+
+## บทความระบบวิเคราะห์เบอร์ “วิเคราะห์เลย แม่นชัวร์!” (`analyze-phone-number-accurate-supernumber-2570`)
+
+- **วันที่สร้าง:** 13 ธันวาคม 2026
+- **ชื่อบทความ (Title):** `วิเคราะห์เลย แม่นชัวร์! เช็กความหมายเบอร์โทรศัพท์ฟรี เปรียบเทียบละเอียดที่ Supernumber`
+- **สถานะ:** ฉบับร่าง (`is_published: false`, `is_auto_post: false`, `published_at: null`)
+- **Slug:** `analyze-phone-number-accurate-supernumber-2570`
+- **เนื้อหา:** แนะนำบริการวิเคราะห์เบอร์โทรศัพท์เบื้องต้นฟรีและเปรียบเทียบอย่างละเอียดตามหลักศาสตร์พลังตัวเลข โดยผู้เชี่ยวชาญ Supernumber, ตารางเปรียบเทียบรูปแบบการวิเคราะห์, ขั้นตอน 3 ขั้น, FAQ และ CTA (`0963232656, 0963232665`, LINE `@supernumber`)
+- **รูปภาพปก (Single Source of Truth ใน `storage/app/public/articles/2027/analyze-phone-number-accurate-supernumber-2570/`, กรอบบาง Minimal + โลโก้ `[S]` + ฟอนต์ Kanit + MacBook Pro & iPhone 16 Pro รุ่นใหม่แสดงหน้าเว็บล่าสุด):**
+  - Landscape (`1582×994`): `articles/2027/analyze-phone-number-accurate-supernumber-2570/analyze-phone-number-accurate-supernumber-2570_cover.png`
+  - Square (`1254×1254`): `articles/2027/analyze-phone-number-accurate-supernumber-2570/analyze-phone-number-accurate-supernumber-2570.png`
+- **Seeder / Migration:** `Database\Seeders\AnalyzeNumberAccurate2570ArticleSeeder` และ `database/migrations/2026_12_13_134000_seed_analyze_number_accurate_2570_article.php`
+- **Feature Test:** `tests/Feature/AnalyzeNumberAccurate2570ArticleSeederTest.php`
+
+---
+
 ## มาตรฐานความยาวและโครงสร้างบทความ SEO (Evergreen / สาระตัวเลข)
 
 เพื่อให้บทความสามารถแข่งขันติดหน้าแรก Google และรองรับ Featured Snippet ได้จริง บทความประเภท **Evergreen** หรือบทความแนะนำคู่เลขมงคลต้องมีองค์ประกอบครบดังนี้:

@@ -50,6 +50,10 @@ class KhuSomphonArticleSeederTest extends TestCase
         $publicResponse->assertSee('0645166146');
         $publicResponse->assertSee('0645288214');
         $publicResponse->assertSee('0645477415');
+        $publicResponse->assertDontSee('class="mc-story-card__pair-tag"', false);
+        $publicResponse->assertDontSee('id="mc-more-numbers-link"', false);
+        $publicResponse->assertDontSee('data-mc-pair-filter="all"', false);
+        $publicResponse->assertSee('data-mc-pair-filter="pair-35-53"', false);
         $this->assertSame(1, substr_count($publicResponse->getContent(), 'class="home-card-grid"'));
 
         // Verify admin edit page opens in locked multi_card mode

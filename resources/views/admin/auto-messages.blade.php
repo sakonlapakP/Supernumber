@@ -106,6 +106,22 @@
         </div>
       </div>
 
+      <div class="admin-field" style="margin-bottom: 24px;">
+        <label for="lottery_msg_line_broadcast">ข้อความ Broadcast LINE OA (บทความทั่วไป — ค่าเริ่มต้นเมื่อบทความไม่ได้กรอกแยก)</label>
+        <textarea
+          id="lottery_msg_line_broadcast"
+          class="admin-input"
+          name="lottery_msg_line_broadcast"
+          rows="4"
+          placeholder="ใส่ Template สั้นกระชับสำหรับส่ง Broadcast LINE OA ถึงผู้ติดตามทั้งหมด"
+        >{{ old('lottery_msg_line_broadcast', $settings['LOTTERY_MSG_LINE_BROADCAST'] ?? '') }}</textarea>
+        <div class="admin-muted" style="margin: 8px 0 0; font-size: 0.85rem; line-height: 1.5;">
+          <strong>ตัวแปรที่ใช้ได้:</strong><br>
+          <code>{title}</code> (หัวข้อบทความ), <code>{excerpt}</code> (สรุปย่อ — ระบบจะตัดให้อัตโนมัติไม่เกิน 140 ตัวอักษรเพื่อไม่ให้ยาวเกินบนแชท LINE), <code>{article_url}</code> (ลิงก์บทความ)<br>
+          หากบทความมีการกรอกช่อง "ข้อความ Broadcast LINE OA" เฉพาะบทความไว้ ระบบจะใช้ข้อความของบทความนั้นแทน Template นี้
+        </div>
+      </div>
+
       <div class="admin-field">
         <label for="lottery_msg_footer">ข้อความปิดท้ายบทความหวย (Footer)</label>
         <textarea

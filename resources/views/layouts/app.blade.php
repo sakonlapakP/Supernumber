@@ -71,10 +71,15 @@
             text-rendering: optimizeLegibility !important;
         }
         .brand-title {
-            font-family: "Playfair Display", Georgia, "Times New Roman", serif !important;
+            font-family: Kanit, sans-serif !important;
             -webkit-font-smoothing: antialiased !important;
             -moz-osx-font-smoothing: grayscale !important;
             font-weight: 800 !important;
+        }
+        .brand-sub {
+            font-family: Kanit, sans-serif !important;
+            -webkit-font-smoothing: antialiased !important;
+            -moz-osx-font-smoothing: grayscale !important;
         }
         /* Unbreakable Link Color */
         #sn-cookie-consent .cookie-consent__link,

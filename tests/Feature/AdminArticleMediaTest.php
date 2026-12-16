@@ -204,54 +204,35 @@ class AdminArticleMediaTest extends TestCase
         );
     }
 
-    public function test_manager_json_import_persists_lsi_keywords_and_auto_post_flag(): void
+    public function test_admin_articles_page_does_not_expose_ai_prompt_or_json_import(): void
     {
         $manager = User::factory()->create([
-            'username' => 'manager-article-json-import',
+            'username' => 'manager-articles-ui-check',
             'role' => User::ROLE_MANAGER,
             'is_active' => true,
         ]);
 
-        $payload = [[
-            'title' => 'Imported Article',
-            'slug' => 'imported-article',
-            'excerpt' => 'Imported excerpt',
-            'content' => '<p>Imported content</p>',
-            'meta_description' => 'Imported meta',
-            'keywords' => ['keyword one', 'keyword two'],
-            'lsi_keywords' => ['lsi one', 'lsi two'],
-            'is_published' => false,
-            'published_at' => '2024-05-22 09:00:00',
-            'is_auto_post' => true,
-            'image_guidelines' => [
-                'landscape_prompt' => 'Cinematic wide article cover prompt',
-                'square_prompt' => 'Square article cover prompt',
-            ],
-        ]];
-
         $response = $this
             ->withSession($this->managerSession($manager))
-            ->post(route('admin.articles.import-json'), [
-                'json_data' => json_encode($payload),
-            ]);
+            ->get(route('admin.articles'));
 
-        $response->assertRedirect(route('admin.articles'));
+        $response
+            ->assertOk()
+            ->assertDontSee('Generate prompt AI')
+            ->assertDontSee('openAiPromptModal')
+            ->assertDontSee('ai-prompt-modal')
+            ->assertDontSee('openImportModal')
+            ->assertDontSee('import-modal')
+            ->assertDontSee('นำเข้าบทความด้วย JSON');
 
-        $article = Article::query()
-            ->where('slug', 'imported-article')
-            ->firstOrFail();
+        $this->assertFalse(\Illuminate\Support\Facades\Route::has('admin.articles.import-json'));
 
-        $this->assertSame('keyword one, keyword two', $article->keywords);
-        $this->assertSame('lsi one, lsi two', $article->lsi_keywords);
-        $this->assertNull($article->cover_image_path);
-        $this->assertNull($article->cover_image_landscape_path);
-        $this->assertNull($article->cover_image_square_path);
-        $this->assertSame([
-            'landscape_prompt' => 'Cinematic wide article cover prompt',
-            'square_prompt' => 'Square article cover prompt',
-        ], $article->image_guidelines);
-        $this->assertTrue((bool) $article->is_auto_post);
-        $this->assertFalse((bool) $article->is_published);
+        $this
+            ->withSession($this->managerSession($manager))
+            ->post('/admin/articles/import-json', [
+                'json_data' => '[]',
+            ])
+            ->assertMethodNotAllowed();
     }
 
     public function test_manager_can_create_update_media_and_public_content_is_sanitized(): void

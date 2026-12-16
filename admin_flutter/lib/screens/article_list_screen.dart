@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -11,7 +10,6 @@ import '../services/api_service.dart';
 import '../utils/date_formatter.dart';
 import '../widgets/content_plan_section.dart';
 import 'article_edit_screen.dart';
-import 'article_json_import_screen.dart';
 import 'admin_register_screen.dart';
 import 'facebook_imports_screen.dart';
 import 'sales_documents_screen.dart';
@@ -70,22 +68,6 @@ class _ArticleListScreenState extends State<ArticleListScreen> {
       );
       context.read<ArticlePlanProvider>().fetchPlans(year: _selectedPlanYear);
     });
-  }
-
-  Future<void> _openJsonImport() async {
-    final articleProvider = context.read<ArticleProvider>();
-    final articlePlanProvider = context.read<ArticlePlanProvider>();
-    await Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (context) => const ArticleJsonImportScreen(),
-        fullscreenDialog: true,
-      ),
-    );
-
-    if (!mounted) return;
-    await articleProvider.fetchArticles(monthPlan: _selectedMonthPlan);
-    await articlePlanProvider.fetchPlans(year: _selectedPlanYear);
   }
 
   Future<void> _openArticleEditor([Article? article]) async {
@@ -227,156 +209,6 @@ class _ArticleListScreenState extends State<ArticleListScreen> {
         ),
       ),
     );
-  }
-
-  Future<void> _showAiPromptDialog() async {
-    final TextEditingController subjectController = TextEditingController();
-
-    await showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-        title: Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(8),
-              decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  colors: [Color(0xFF6366F1), Color(0xFFA855F7)],
-                ),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: const Icon(
-                Icons.auto_awesome_rounded,
-                color: Colors.white,
-              ),
-            ),
-            const SizedBox(width: 12),
-            Text(
-              'Generate prompt AI',
-              style: GoogleFonts.kanit(fontWeight: FontWeight.bold),
-            ),
-          ],
-        ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              'หัวข้อบทความที่ต้องการ',
-              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: subjectController,
-              decoration: InputDecoration(
-                hintText: 'เช่น ใครสวยที่สุดในปฐพี...',
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                filled: true,
-                fillColor: Colors.grey[50],
-              ),
-              autofocus: true,
-            ),
-          ],
-        ),
-        actions: [
-          Padding(
-            padding: const EdgeInsets.only(bottom: 8.0),
-            child: Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton(
-                    style: OutlinedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(vertical: 16),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(16),
-                      ),
-                      side: const BorderSide(
-                        color: Color(0xFFE0E7FF),
-                        width: 2,
-                      ),
-                    ),
-                    onPressed: () =>
-                        _copyPrompt(subjectController.text, 'short'),
-                    child: Text(
-                      'บทความสั้น',
-                      style: GoogleFonts.kanit(
-                        fontWeight: FontWeight.bold,
-                        color: const Color(0xFF4F46E5),
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: FilledButton(
-                    style: FilledButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(vertical: 16),
-                      backgroundColor: const Color(0xFF4F46E5),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(16),
-                      ),
-                    ),
-                    onPressed: () =>
-                        _copyPrompt(subjectController.text, 'long'),
-                    child: Text(
-                      'บทความยาว',
-                      style: GoogleFonts.kanit(fontWeight: FontWeight.bold),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  void _copyPrompt(String subjectText, String type) {
-    final subject = subjectText.isEmpty ? '.....................' : subjectText;
-    final now = DateTime.now();
-    final formattedDate =
-        "${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')} 09:00:00";
-
-    final constraints = type == 'long'
-        ? 'CONTENT_MUST_BE_1000_WORDS_MINIMUM | NO_YEAR_IN_SLUG | HTML_FORMAT_ONLY'
-        : 'NO_YEAR_IN_SLUG | HTML_FORMAT_ONLY';
-
-    final promptTemplate =
-        """ช่วยเขียนบทความเกี่ยวกับ $subject หาจากแหล่งข้อมูลที่น่าเชื่อถือเท่านั้น ใน Format [
-  {
-   "_constraints": "$constraints",
-    "title": "พาดหัวที่ดึงดูดใจ (ใส่ปี พ.ศ. ได้)",
-    "slug": "url-slug-no-year",
-    "excerpt": "คำเกริ่นนำสั้นๆ",
-    "content": "เนื้อหา HTML (ใช้ <h2>, <h3>, <p>, <ul>, <li>)",
-    "meta_description": "สรุปเนื้อหาสำหรับ Google Search (120-155 characters)",
-    "keywords": "Focus Keyword หลัก 5 คำ",
-    "lsi_keywords": "ใส่ LSI Keywords คั่นด้วยจุลภาค 10 คำ" ,
-    "is_published": false,
-    "published_at": "$formattedDate",
-    "is_auto_post": true,
-    "image_guidelines": {
-      "landscape_prompt": "Prompt สำหรับรูปที่ relate กับรูป 16:9",
-      "square_prompt": "Prompt สำหรับรูปที่ relate กับรูป 16:9"
-    }
-  }
-]""";
-
-    Clipboard.setData(ClipboardData(text: promptTemplate)).then((_) {
-      if (!mounted) return;
-      Navigator.pop(context);
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('✓ คัดลอก Prompt เรียบร้อยแล้ว!'),
-          behavior: SnackBarBehavior.floating,
-          backgroundColor: Color(0xFF10B981),
-        ),
-      );
-    });
   }
 
   @override
@@ -652,79 +484,6 @@ class _ArticleListScreenState extends State<ArticleListScreen> {
             },
           ),
           const SizedBox(width: 4),
-
-          LayoutBuilder(
-            builder: (context, constraints) {
-              final isWide = MediaQuery.of(context).size.width > 600;
-              if (isWide) {
-                return Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: FilledButton.icon(
-                    onPressed: _openJsonImport,
-                    style: FilledButton.styleFrom(
-                      backgroundColor: const Color(
-                        0xFF7C3AED,
-                      ).withValues(alpha: 0.1),
-                      foregroundColor: const Color(0xFF7C3AED),
-                      elevation: 0,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                    ),
-                    icon: const Icon(Icons.data_object_rounded, size: 20),
-                    label: Text(
-                      'Import JSON',
-                      style: GoogleFonts.kanit(fontWeight: FontWeight.w600),
-                    ),
-                  ),
-                );
-              }
-              return IconButton(
-                icon: const Icon(
-                  Icons.data_object_rounded,
-                  color: Color(0xFF7C3AED),
-                ),
-                tooltip: 'Import JSON',
-                onPressed: _openJsonImport,
-              );
-            },
-          ),
-          LayoutBuilder(
-            builder: (context, constraints) {
-              final isWide = MediaQuery.of(context).size.width > 600;
-              if (isWide) {
-                return Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: FilledButton.icon(
-                    onPressed: _showAiPromptDialog,
-                    style: FilledButton.styleFrom(
-                      backgroundColor: const Color(
-                        0xFF6366F1,
-                      ).withValues(alpha: 0.1),
-                      foregroundColor: const Color(0xFF6366F1),
-                      elevation: 0,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                    ),
-                    icon: const Icon(Icons.auto_awesome_rounded, size: 20),
-                    label: Text(
-                      'Generate prompt AI',
-                      style: GoogleFonts.kanit(fontWeight: FontWeight.w600),
-                    ),
-                  ),
-                );
-              }
-              return IconButton(
-                icon: const Icon(
-                  Icons.auto_awesome_rounded,
-                  color: Color(0xFF6366F1),
-                ),
-                tooltip: 'Generate prompt AI',
-                onPressed: _showAiPromptDialog,
-              );
-            },
-          ),
           IconButton(
             icon: const Icon(Icons.logout_rounded, color: Color(0xFFC54B3D)),
             onPressed: () => context.read<AuthProvider>().logout(),

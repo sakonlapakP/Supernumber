@@ -218,38 +218,6 @@ class ArticleProvider with ChangeNotifier {
     return false;
   }
 
-  Future<int?> importArticlesFromJson(String jsonData) async {
-    _isLoading = true;
-    _lastErrorMessage = null;
-    notifyListeners();
-
-    try {
-      final response = await ApiService.dio.post(
-        '/articles/import-json',
-        data: {'json_data': jsonData},
-      );
-
-      if (response.statusCode == 200 || response.statusCode == 201) {
-        final imported = response.data['imported'];
-        await fetchArticles();
-        return imported is int ? imported : int.tryParse(imported.toString());
-      }
-    } catch (e) {
-      debugPrint('Import Articles Error: $e');
-      if (e is DioException) {
-        _lastErrorMessage = _extractErrorMessage(e);
-        debugPrint('Response: ${e.response?.data}');
-      } else {
-        _lastErrorMessage = 'นำเข้า JSON ไม่สำเร็จ กรุณาลองใหม่อีกครั้ง';
-      }
-    } finally {
-      _isLoading = false;
-      notifyListeners();
-    }
-
-    return null;
-  }
-
   String _extractErrorMessage(DioException error) {
     final data = error.response?.data;
 

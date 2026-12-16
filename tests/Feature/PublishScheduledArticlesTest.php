@@ -22,6 +22,7 @@ class PublishScheduledArticlesTest extends TestCase
 
         Http::fake([
             'https://api.line.me/v2/bot/message/push' => Http::response([], 200),
+            'https://api.line.me/v2/bot/message/broadcast' => Http::response([], 200),
         ]);
     }
 
@@ -125,5 +126,96 @@ class PublishScheduledArticlesTest extends TestCase
         $log = \App\Models\LineNotificationLog::query()->firstOrFail();
         $this->assertStringContainsString('ไม่สำเร็จ', (string) $log->message_preview);
         $this->assertStringContainsString('token expired', (string) $log->message_preview);
+    }
+
+    public function test_it_auto_broadcasts_to_line_oa_only_when_is_auto_line_broadcast_is_enabled(): void
+    {
+        $this->mock(FacebookPagePoster::class, function ($mock) {
+            $mock->shouldReceive('postArticle')->once()->andReturn(['success' => true]);
+        });
+
+        $article = $this->makeArticle([
+            'slug' => 'scheduled-with-broadcast',
+            'is_auto_post' => true,
+            'is_auto_line_broadcast' => true,
+            'cover_image_square_path' => 'articles/2026/sample/cover.png',
+        ]);
+
+        $this->artisan('articles:publish-scheduled')->assertExitCode(0);
+
+        $article->refresh();
+
+        $this->assertTrue((bool) $article->is_published);
+        $this->assertNotNull($article->notified_at);
+        $this->assertTrue((bool) $article->is_line_broadcasted);
+
+        $this->assertDatabaseHas('line_notification_logs', [
+            'event_type' => 'article_broadcast',
+            'destination_id' => 'broadcast',
+            'status' => 'sent',
+            'notifiable_id' => $article->id,
+        ]);
+
+        $adminLog = \App\Models\LineNotificationLog::query()
+            ->where('event_type', 'article_published')
+            ->firstOrFail();
+        $this->assertStringContainsString('Broadcast LINE OA: สำเร็จ', (string) $adminLog->message_preview);
+
+        // Running scheduler again must not broadcast a second time
+        $this->artisan('articles:publish-scheduled')->assertExitCode(0);
+        $this->assertSame(
+            1,
+            \App\Models\LineNotificationLog::query()->where('event_type', 'article_broadcast')->count()
+        );
+    }
+
+    public function test_it_does_not_broadcast_when_is_auto_line_broadcast_is_false(): void
+    {
+        $this->mock(FacebookPagePoster::class, function ($mock) {
+            $mock->shouldReceive('postArticle')->once()->andReturn(['success' => true]);
+        });
+
+        $article = $this->makeArticle([
+            'slug' => 'scheduled-without-broadcast',
+            'is_auto_post' => true,
+            'is_auto_line_broadcast' => false,
+        ]);
+
+        $this->artisan('articles:publish-scheduled')->assertExitCode(0);
+
+        $article->refresh();
+
+        $this->assertTrue((bool) $article->is_published);
+        $this->assertFalse((bool) $article->is_line_broadcasted);
+        $this->assertDatabaseMissing('line_notification_logs', [
+            'event_type' => 'article_broadcast',
+            'notifiable_id' => $article->id,
+        ]);
+    }
+
+    public function test_it_publishes_and_broadcasts_when_only_is_auto_line_broadcast_is_enabled(): void
+    {
+        $this->mock(FacebookPagePoster::class, function ($mock) {
+            $mock->shouldReceive('postArticle')->never();
+        });
+
+        $article = $this->makeArticle([
+            'slug' => 'scheduled-broadcast-only',
+            'is_auto_post' => false,
+            'is_auto_line_broadcast' => true,
+        ]);
+
+        $this->artisan('articles:publish-scheduled')->assertExitCode(0);
+
+        $article->refresh();
+
+        $this->assertTrue((bool) $article->is_published);
+        $this->assertTrue((bool) $article->is_line_broadcasted);
+        $this->assertDatabaseHas('line_notification_logs', [
+            'event_type' => 'article_broadcast',
+            'destination_id' => 'broadcast',
+            'status' => 'sent',
+            'notifiable_id' => $article->id,
+        ]);
     }
 }
