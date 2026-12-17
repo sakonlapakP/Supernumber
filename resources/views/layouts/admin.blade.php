@@ -159,20 +159,25 @@
       }
 
       .admin-brand__mark {
-        width: 34px;
-        height: 34px;
-        border-radius: 9px;
+        width: 38px;
+        height: 38px;
+        padding: 4px;
+        border-radius: 10px;
         display: inline-flex;
         align-items: center;
         justify-content: center;
-        background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
-        color: #ffffff;
-        font-family: "Kanit", sans-serif;
-        font-size: 18px;
-        font-weight: 800;
-        line-height: 1;
+        background: linear-gradient(135deg, #1d1816 0%, #3a2d24 100%);
+        border: 1px solid rgba(216, 163, 74, 0.55);
         flex: 0 0 auto;
-        box-shadow: 0 1px 2px rgba(217, 119, 6, 0.35);
+        box-shadow: 0 1px 3px rgba(29, 24, 22, 0.28);
+      }
+
+      .admin-brand__mark-img {
+        display: block;
+        height: 100%;
+        width: auto;
+        max-width: 100%;
+        object-fit: contain;
       }
 
       .admin-brand__text {
@@ -1381,7 +1386,16 @@
       <div class="admin-shell admin-topbar__inner">
         <div class="admin-topbar__left">
           <a href="{{ route('admin.dashboard') }}" class="admin-brand admin-topbar__brand" aria-label="Supernumber Admin">
-            <span class="admin-brand__mark" aria-hidden="true">S</span>
+            <span class="admin-brand__mark" aria-hidden="true">
+              <img
+                src="{{ asset('images/supernumber-logo.png') }}?v={{ substr(md5_file(public_path('images/supernumber-logo.png')), 0, 8) }}"
+                alt=""
+                class="admin-brand__mark-img"
+                width="257"
+                height="480"
+                decoding="async"
+              />
+            </span>
             <span class="admin-brand__text">
               <span class="admin-brand__title">Supernumber</span>
               <span class="admin-brand__subtitle">Admin Panel</span>
@@ -1472,7 +1486,16 @@
               <div class="admin-sidebar-stack">
                 <div class="admin-sidebar__brand">
                   <a href="{{ route('admin.dashboard') }}" class="admin-brand" aria-label="Supernumber Admin">
-                    <span class="admin-brand__mark" aria-hidden="true">S</span>
+                    <span class="admin-brand__mark" aria-hidden="true">
+              <img
+                src="{{ asset('images/supernumber-logo.png') }}?v={{ substr(md5_file(public_path('images/supernumber-logo.png')), 0, 8) }}"
+                alt=""
+                class="admin-brand__mark-img"
+                width="257"
+                height="480"
+                decoding="async"
+              />
+            </span>
                     <span class="admin-brand__text">
                       <span class="admin-brand__title">Supernumber</span>
                       <span class="admin-brand__subtitle">Admin Panel</span>

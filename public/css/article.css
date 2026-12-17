@@ -366,17 +366,20 @@
 }
 
 .lottery-logo-box {
-  background: #c5a367;
-  color: #2a2321;
-  width: 32px;
-  height: 32px;
-  margin: 0 auto 5px;
+  background: transparent;
+  width: auto;
+  height: 54px;
+  margin: 0 auto 6px;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-weight: 900;
-  font-size: 20px;
-  border-radius: 2px;
+}
+
+.lottery-logo-box__img {
+  display: block;
+  height: 100%;
+  width: auto;
+  object-fit: contain;
 }
 
 .lottery-brand-text {

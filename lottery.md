@@ -1,6 +1,79 @@
-# Lottery Images (SVG)
+# Lottery Images (Pre-generated PNG + SVG Fallback)
 
-This project generates 2 SVG cover images for each Thai Government Lottery draw:
+This project supports **pre-generated Minimal PNG templates** (recommended for fully automatic LINE + Facebook publishing) with automatic fallback to SVG/GD rendering:
+
+## Pre-generated PNG Workflow (Auto-Stamp + Auto Facebook & LINE)
+
+Run the Playwright generator script to pre-build PNG assets for upcoming draw dates:
+
+```bash
+node scripts/generate_lottery_png_assets.mjs 2026-12-17 2026-12-30
+```
+
+For each draw date, the script saves 2 PNG files in `storage/app/public/articles/{YYYY}/{slug}/`:
+
+- `{slug}_cover.png` (`1200x630`, classic brown-gold frame with `public/images/assets/shared/supernumber-crown-logo.png`, **no prize numbers**):
+  - Displayed immediately on the Admin unified plan row (`resources/views/admin/partials/unified-article-row.blade.php` checks `_cover.png` before `_landscape.svg`).
+  - Assigned to `articles.cover_image_landscape_path` and used as the OG / Facebook link preview image.
+- `{slug}_result_blank.png` (`1200x1200`, Minimal frame with `public/images/assets/shared/supernumber-crown-logo.png`, Thai draw date rendered by Chromium/Kanit, and blank white prize panels):
+  - When `lottery:fetch-latest` fetches draw numbers, `LineLotteryImageService::renderFallbackPng()` automatically detects `{slug}_result_blank.png` and calls `renderFromBlankTemplate()` (PHP GD + `Kanit-700.ttf`) to stamp only the 6 prize numbers into the panels, saving `{slug}.png`.
+  - Assigned to `articles.cover_image_square_path` and `articles.cover_image_path` for the article detail page and LINE image push.
+
+## ตัวอย่างรูปภาพ (Example Files)
+
+ดูรูปตัวอย่างที่เก็บไว้ในโปรเจกต์ (tracked in Git) ได้ที่โฟลเดอร์ `docs/examples/lottery/`:
+
+| ประเภท | ขนาด | Path ตัวอย่าง | คำอธิบาย |
+| --- | --- | --- | --- |
+| Cover (แนวนอน) | `1200×630` | `docs/examples/lottery/lottery-cover-example.png` | หน้าปกบทความ/OG preview (ไม่มีเลขรางวัล) |
+| Square Blank (จัตุรัสเปล่า) | `1200×1200` | `docs/examples/lottery/lottery-square-blank-example.png` | Template รอเติมเลข (มีวันที่งวดและกล่องขาว 6 ช่อง) |
+| Square Result (จัตุรัสเติมเลขแล้ว) | `1200×1200` | `docs/examples/lottery/lottery-square-result-example.png` | ตัวอย่างผลจริงงวด `1 ธันวาคม 2569` หลัง GD เติมตัวเลข |
+
+## วิธีสร้างรูป Cover และ Square
+
+### 1. สร้างไฟล์ตั้งต้นล่วงหน้าด้วย Playwright (`scripts/generate_lottery_png_assets.mjs`)
+
+```bash
+node scripts/generate_lottery_png_assets.mjs 2026-12-17 2026-12-30
+# หรือระบุแบบ --dates=2026-12-17,2026-12-30
+```
+
+สคริปต์ใช้ **Chromium (Playwright)** + ฟอนต์ **`Kanit` (`public/fonts/Kanit-500/600/700.ttf`)** + โลโก้ **`public/images/assets/shared/supernumber-crown-logo.png`** สร้างไฟล์ลง `storage/app/public/articles/{YYYY}/{slug}/` งวดละ 2 ไฟล์:
+
+1. **รูป Cover (`{slug}_cover.png`, `1200×630`)** — สร้างจาก `buildCoverHtml()`:
+   - พื้นหลังไล่เฉดน้ำตาลเข้ม-ทอง (`#5a4227` → `#261a11` → `#100a06`), เส้นแสงทองทแยงมุม, กรอบทอง 2 ชั้น
+   - ด้านบนตรงกลาง: โลโก้มงกุฎ `S` (`height: 72px`) ขนาบเส้นทองซ้าย-ขวา (ไม่มีคำว่า `SUPERNUMBER`)
+   - กลางภาพ: `ผลสลากกินแบ่งรัฐบาล` (`53px` สีขาวขอบ `#120907`) และ `งวดประจำวันที่ {thaiDate}` (`66px` สีทอง `#f7d58f` ขอบ `#120907`)
+   - ด้านล่าง: `supernumber.co.th` (`37px`) บนแถบพื้นเข้ม
+2. **รูป Square Template เปล่า (`{slug}_result_blank.png`, `1200×1200`)** — สร้างจาก `buildResultBlankHtml()`:
+   - พื้นหลังไล่เฉดน้ำตาลเข้ม-ทอง + กรอบทอง 2 ชั้น + โลโก้มงกุฎ `S` (`height: 56px`)
+   - หัวข้อ `ผลสลากกินแบ่งรัฐบาล` (`60px`) + `งวดประจำวันที่ {thaiDate}` (`35px`)
+   - กล่องขาว (`#fffaf0`) เว้นว่าง 6 ช่องสำหรับให้ PHP GD มาเติมตัวเลขภายหลัง + Footer `SUPERNUMBER.CO.TH` และช่องทางติดต่อ
+
+### 2. เติมตัวเลขลงรูป Square ตอนหวยออก (`LineLotteryImageService::renderFromBlankTemplate()`)
+
+เมื่อ `lottery:fetch-latest` ดึงผลรางวัลจาก GLO API ครบแล้ว `LineLotteryImageService::renderFallbackPng()` จะตรวจหา `{slug}_result_blank.png` แล้วเรียก `renderFromBlankTemplate()` ใช้ **PHP GD + `Kanit-700.ttf`** พิมพ์ตัวเลขสีน้ำตาลเข้ม (`#2a1a10`) ลงกลางกล่องขาวทั้ง 6 ช่องและบันทึกเป็น **`{slug}.png`**:
+
+- **รางวัลที่ 1:** กึ่งกลาง `(600, 585)`, ขนาด `120px`, `letterSpacing: 8` (กล่อง `x=75..1125, y=370..630`)
+- **เลขหน้า 3 ตัว (2 ชุด):** กึ่งกลาง `(243, 854)` และ `(243, 1004)`, ขนาด `72px` (กล่อง `x=75..411, y=760..890 / 910..1040`)
+- **เลขท้าย 3 ตัว (2 ชุด):** กึ่งกลาง `(600, 854)` และ `(600, 1004)`, ขนาด `72px` (กล่อง `x=432..768, y=760..890 / 910..1040`)
+- **เลขท้าย 2 ตัว:** กึ่งกลาง `(957, 950)`, ขนาด `122px` (กล่อง `x=789..1125, y=760..1040`)
+
+---
+
+### Automatic Facebook & LINE Publishing on Draw Completion
+
+When `FetchLatestLotteryCommand` sees a draw become complete for the first time (`$result->is_complete && !$wasAlreadyComplete`):
+
+1. Stamps `{slug}.png` from `{slug}_result_blank.png` (or falls back to full GD/SVG if no pre-generated template exists).
+2. Sends the LINE group notification (`LineLotteryNotifier::sendCompleted($result)`).
+3. If `LOTTERY_AUTO_POST_FACEBOOK=true` (default `true` in `config/services.php`), `$article->notified_at === null`, and the article has a raster PNG/JPG cover, automatically posts to Facebook Page via `FacebookPagePoster::postArticle($article)` and sets `articles.notified_at` to prevent duplicate posts.
+
+---
+
+# Legacy SVG Fallback
+
+When pre-generated PNG files do not exist for a draw, the project falls back to generating 2 SVG cover images:
 
 - `square` (1200x1200): includes prize numbers (for sharing / result preview).
 - `landscape` (1200x630): cover-style image that only shows the draw date (no prize numbers).

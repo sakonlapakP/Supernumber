@@ -7,6 +7,7 @@ use App\Models\LineNotificationLog;
 use App\Models\LotteryResult;
 use App\Models\PhoneNumber;
 use App\Models\User;
+use App\Services\FacebookPagePoster;
 use App\Services\LineLotteryImageService;
 use App\Services\LineLotteryNotifier;
 use Illuminate\Console\Command;
@@ -147,7 +148,7 @@ class FetchLatestLotteryCommand extends Command
             $result->save();
             $this->info("Database updated for {$targetDate->toDateString()}");
 
-            $this->syncLotteryArticleCover($result, $now, $wasAlreadyComplete);
+            $article = $this->syncLotteryArticleCover($result, $now, $wasAlreadyComplete);
 
             if ($result->is_complete && !$wasAlreadyComplete) {
                 try {
@@ -172,6 +173,8 @@ class FetchLatestLotteryCommand extends Command
                     Log::error("Failed to send lottery completion notifications: " . $e->getMessage());
                     $this->warn("LINE: ส่งแจ้งเตือนไม่สำเร็จ — {$e->getMessage()}");
                 }
+
+                $this->autoPostLotteryToFacebook($article);
             } elseif ($wasAlreadyComplete) {
                 $this->line("LINE: ไม่ได้ส่งแจ้งเตือน — งวด {$targetDate->toDateString()} เคยบันทึกผลครบและแจ้งเตือนไปแล้ว (ระบบป้องกันส่งซ้ำ)");
             } else {
@@ -300,48 +303,104 @@ class FetchLatestLotteryCommand extends Command
 
         $service = app(LineLotteryImageService::class);
         $pathBase = "articles/{$drawDate->year}/{$article->slug}";
+        $disk = Storage::disk('public');
 
-        // 1. Generate and Save SVG (Primary)
-        // Force-reload prizes to avoid stale relation cache after delete+recreate
+        // 1. Force-reload prizes to avoid stale relation cache after delete+recreate
         $result->load('prizes');
-        $squareSvg = $service->generateSquareSvg($result);
 
         $squareSvgFilename = "{$article->slug}_square.svg";
         $landscapeSvgFilename = "{$article->slug}_landscape.svg";
         $landscapeFullPath = "{$pathBase}/{$landscapeSvgFilename}";
+        $pregenCoverPngPath = "{$pathBase}/{$article->slug}_cover.png";
+        $pregenResultBlankPath = "{$pathBase}/{$article->slug}_result_blank.png";
 
-        Storage::disk('public')->put("{$pathBase}/{$squareSvgFilename}", $squareSvg);
+        $hasPregenCoverPng = $disk->exists($pregenCoverPngPath);
+        $hasPregenResultBlank = $disk->exists($pregenResultBlankPath);
 
-        // Reuse pre-generated landscape cover if it already exists on disk.
-        if (!Storage::disk('public')->exists($landscapeFullPath)) {
+        // Keep SVG generation as fallback asset when pre-rendered PNG templates are not present.
+        $squareSvg = $service->generateSquareSvg($result);
+        $disk->put("{$pathBase}/{$squareSvgFilename}", $squareSvg);
+
+        if (! $hasPregenCoverPng && ! $disk->exists($landscapeFullPath)) {
             $landscapeSvg = $service->generateLandscapeSvg($result);
-            Storage::disk('public')->put($landscapeFullPath, $landscapeSvg);
-        }
-        
-        // 🛡️ Protection: Only set SVG paths if the current path is not already a PNG (manual/premium upload)
-        if (!\Illuminate\Support\Str::endsWith((string)$article->cover_image_square_path, '.png')) {
-            $article->cover_image_square_path = "{$pathBase}/{$squareSvgFilename}";
-        }
-        if (!\Illuminate\Support\Str::endsWith((string)$article->cover_image_path, '.png')) {
-            $article->cover_image_path = "{$pathBase}/{$squareSvgFilename}";
-        }
-        if (!\Illuminate\Support\Str::endsWith((string)$article->cover_image_landscape_path, '.png')) {
-            $article->cover_image_landscape_path = "{$pathBase}/{$landscapeSvgFilename}";
+            $disk->put($landscapeFullPath, $landscapeSvg);
         }
 
-        // 2. Generate PNG as additional asset if possible
+        // 2. Render PNG result card (automatically stamps numbers onto {slug}_result_blank.png when available)
         $canRenderPng = extension_loaded('gd');
         $pngBinary = $canRenderPng ? $service->renderFallbackPng($result) : null;
+        $pngPath = null;
 
         if ($pngBinary) {
-            $pngFilename = "{$article->slug}.png";
-            Storage::disk('public')->put("{$pathBase}/{$pngFilename}", $pngBinary);
-            // We keep the SVG as primary for the article covers, 
-            // but the PNG is now available on disk if needed for legacy tools.
+            $pngPath = "{$pathBase}/{$article->slug}.png";
+            $disk->put($pngPath, $pngBinary);
+        }
+
+        // 3. Assign cover paths:
+        //    - Prefer pre-rendered Minimal PNG cover ({slug}_cover.png) and stamped PNG result ({slug}.png)
+        //    - Protect any existing manual/premium .png path from being overwritten
+        if (! Str::endsWith((string) $article->cover_image_square_path, '.png')) {
+            $article->cover_image_square_path = ($hasPregenResultBlank && $pngPath !== null)
+                ? $pngPath
+                : "{$pathBase}/{$squareSvgFilename}";
+        }
+        if (! Str::endsWith((string) $article->cover_image_path, '.png')) {
+            $article->cover_image_path = ($hasPregenResultBlank && $pngPath !== null)
+                ? $pngPath
+                : "{$pathBase}/{$squareSvgFilename}";
+        }
+        if (! Str::endsWith((string) $article->cover_image_landscape_path, '.png')) {
+            $article->cover_image_landscape_path = $hasPregenCoverPng
+                ? $pregenCoverPngPath
+                : $landscapeFullPath;
         }
 
         $article->save();
         return $article;
+    }
+
+    private function autoPostLotteryToFacebook(?Article $article): void
+    {
+        if (! config('services.lottery.auto_post_facebook', true)) {
+            $this->line('Facebook: ข้ามการโพสต์อัตโนมัติ (LOTTERY_AUTO_POST_FACEBOOK=false)');
+            return;
+        }
+
+        if ($article === null) {
+            return;
+        }
+
+        if ($article->notified_at !== null) {
+            $this->line('Facebook: ข้ามการโพสต์ซ้ำ (บทความนี้เคยโพสต์ไปแล้ว)');
+            return;
+        }
+
+        $landscapePath = (string) ($article->cover_image_landscape_path ?? '');
+        $squarePath = (string) ($article->cover_image_square_path ?: $article->cover_image_path ?: '');
+        $hasRasterCover = Str::endsWith(strtolower($landscapePath), ['.png', '.jpg', '.jpeg'])
+            || Str::endsWith(strtolower($squarePath), ['.png', '.jpg', '.jpeg']);
+
+        if (! $hasRasterCover) {
+            $this->line('Facebook: ข้ามการโพสต์อัตโนมัติ (ยังไม่มีรูป PNG สำหรับแชร์ Facebook)');
+            return;
+        }
+
+        try {
+            $fbResult = app(FacebookPagePoster::class)->postArticle($article);
+
+            if (($fbResult['success'] ?? false) === true) {
+                $article->forceFill(['notified_at' => now(self::TZ)])->save();
+                $postId = (string) ($fbResult['id'] ?? '-');
+                $this->info("Facebook: โพสต์ผลหวยลงเพจอัตโนมัติสำเร็จ (Post ID: {$postId})");
+            } else {
+                $error = (string) ($fbResult['error'] ?? 'ไม่ทราบสาเหตุ');
+                Log::warning("FetchLatestLotteryCommand: Auto Facebook post failed for article [{$article->id}]: {$error}");
+                $this->warn("Facebook: โพสต์อัตโนมัติไม่สำเร็จ — {$error}");
+            }
+        } catch (\Throwable $e) {
+            Log::error("FetchLatestLotteryCommand: Auto Facebook post exception for article [{$article->id}]: " . $e->getMessage());
+            $this->warn("Facebook: โพสต์อัตโนมัติไม่สำเร็จ — {$e->getMessage()}");
+        }
     }
 
     private function extractDrawDate(array $payload): array

@@ -245,6 +245,113 @@ class LotteryFlowRefinedTest extends TestCase
         $this->assertStringEndsWith('.png', $article->cover_image_square_path);
     }
 
+    public function test_pregenerated_png_templates_stamp_numbers_and_auto_post_to_facebook_and_line_once(): void
+    {
+        Carbon::setTestNow(Carbon::create(2026, 12, 17, 16, 0, 0, 'Asia/Bangkok'));
+        config()->set('services.lottery.auto_post_facebook', true);
+
+        // Prepare valid 1200x1200 blank PNG template + pre-generated landscape cover PNG
+        $slug = 'thai-goverment-lottery-202612second';
+        $dir = "articles/2026/{$slug}";
+        $blankCanvas = imagecreatetruecolor(1200, 1200);
+        ob_start();
+        imagepng($blankCanvas);
+        $blankPngBytes = ob_get_clean();
+        imagedestroy($blankCanvas);
+
+        Storage::disk('public')->put("{$dir}/{$slug}_cover.png", $blankPngBytes);
+        Storage::disk('public')->put("{$dir}/{$slug}_result_blank.png", $blankPngBytes);
+
+        $this->mock(LineLotteryNotifier::class, function (MockInterface $mock) {
+            $mock->shouldReceive('sendCompleted')->once()->andReturn(null);
+        });
+
+        $this->mock(\App\Services\FacebookPagePoster::class, function (MockInterface $mock) {
+            $mock->shouldReceive('postArticle')
+                ->once()
+                ->andReturn(['success' => true, 'id' => 'fb_lottery_auto_123']);
+        });
+
+        $payload = [
+            'response' => [
+                'date' => '17/12/2569',
+                'data' => [
+                    'first' => ['number' => ['536077']],
+                    'last3f' => ['number' => ['267', '318']],
+                    'last3b' => ['number' => ['065', '153']],
+                    'last2' => ['number' => ['43']],
+                ],
+            ],
+        ];
+
+        Http::fake([
+            'https://www.glo.or.th/api/lottery/getLatestLottery' => Http::response($payload, 200),
+        ]);
+
+        // 1st run: stamps numbers onto blank PNG, uses _cover.png + {slug}.png, sends LINE & posts Facebook once
+        $this->artisan('lottery:fetch-latest', ['--force' => true])
+            ->assertExitCode(0);
+
+        $article = Article::where('slug', $slug)->firstOrFail();
+        $this->assertSame("{$dir}/{$slug}_cover.png", $article->cover_image_landscape_path);
+        $this->assertSame("{$dir}/{$slug}.png", $article->cover_image_square_path);
+        $this->assertSame("{$dir}/{$slug}.png", $article->cover_image_path);
+        $this->assertNotNull($article->notified_at);
+
+        Storage::disk('public')->assertExists("{$dir}/{$slug}.png");
+        $stampedBytes = Storage::disk('public')->get("{$dir}/{$slug}.png");
+        $this->assertNotSame($blankPngBytes, $stampedBytes);
+
+        // 2nd run with --force: already complete & notified_at set -> neither LINE nor Facebook called again
+        $this->artisan('lottery:fetch-latest', ['--force' => true])
+            ->assertExitCode(0);
+    }
+
+    public function test_auto_facebook_post_respects_config_toggle(): void
+    {
+        Carbon::setTestNow(Carbon::create(2026, 12, 17, 16, 0, 0, 'Asia/Bangkok'));
+        config()->set('services.lottery.auto_post_facebook', false);
+
+        $slug = 'thai-goverment-lottery-202612second';
+        $dir = "articles/2026/{$slug}";
+        $blankCanvas = imagecreatetruecolor(1200, 1200);
+        ob_start();
+        imagepng($blankCanvas);
+        $blankPngBytes = ob_get_clean();
+        imagedestroy($blankCanvas);
+
+        Storage::disk('public')->put("{$dir}/{$slug}_cover.png", $blankPngBytes);
+        Storage::disk('public')->put("{$dir}/{$slug}_result_blank.png", $blankPngBytes);
+
+        $this->mock(LineLotteryNotifier::class, function (MockInterface $mock) {
+            $mock->shouldReceive('sendCompleted')->once()->andReturn(null);
+        });
+
+        $this->mock(\App\Services\FacebookPagePoster::class, function (MockInterface $mock) {
+            $mock->shouldNotReceive('postArticle');
+        });
+
+        Http::fake([
+            'https://www.glo.or.th/api/lottery/getLatestLottery' => Http::response([
+                'response' => [
+                    'date' => '17/12/2569',
+                    'data' => [
+                        'first' => ['number' => ['536077']],
+                        'last3f' => ['number' => ['267', '318']],
+                        'last3b' => ['number' => ['065', '153']],
+                        'last2' => ['number' => ['43']],
+                    ],
+                ],
+            ], 200),
+        ]);
+
+        $this->artisan('lottery:fetch-latest', ['--force' => true])
+            ->assertExitCode(0);
+
+        $article = Article::where('slug', $slug)->firstOrFail();
+        $this->assertNull($article->notified_at);
+    }
+
     protected function tearDown(): void
     {
         Carbon::setTestNow();

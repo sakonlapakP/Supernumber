@@ -199,6 +199,44 @@ class AdminArticlesUnifiedTableTest extends TestCase
         $response->assertSee($path, false);
     }
 
+    public function test_lottery_plan_row_prefers_pregenerated_cover_png_over_landscape_svg(): void
+    {
+        \Illuminate\Support\Facades\Storage::fake('public');
+
+        $manager = User::factory()->create([
+            'username' => 'manager-lottery-png-cover',
+            'role' => User::ROLE_MANAGER,
+            'is_active' => true,
+        ]);
+
+        ArticlePlan::query()->create([
+            'publish_date' => '2026-12-17',
+            'publish_time' => '09:00',
+            'type' => 'หวย',
+            'topic' => 'คอนเทนต์หวย',
+            'is_lottery' => true,
+            'status' => 'todo',
+        ]);
+
+        $pngPath = 'articles/2026/thai-goverment-lottery-202612second/thai-goverment-lottery-202612second_cover.png';
+        $svgPath = 'articles/2026/thai-goverment-lottery-202612second/thai-goverment-lottery-202612second_landscape.svg';
+        \Illuminate\Support\Facades\Storage::disk('public')->put($pngPath, 'fake-png-bytes');
+        \Illuminate\Support\Facades\Storage::disk('public')->put($svgPath, '<svg xmlns="http://www.w3.org/2000/svg"></svg>');
+
+        $response = $this
+            ->withSession([
+                'admin_authenticated' => true,
+                'admin_user_id' => $manager->id,
+                'admin_user_name' => $manager->name,
+                'admin_user_role' => $manager->role,
+            ])
+            ->get(route('admin.articles', ['plan_year' => 2026]));
+
+        $response->assertOk();
+        $response->assertSee($pngPath, false);
+        $response->assertDontSee($svgPath, false);
+    }
+
     public function test_scheduled_and_published_articles_show_auto_share_channel_badges(): void
     {
         $manager = User::factory()->create([

@@ -87,6 +87,7 @@ return [
     ],
 
     'lottery' => [
+        'auto_post_facebook' => (bool) env('LOTTERY_AUTO_POST_FACEBOOK', true),
         'article_footer' => env('LOTTERY_MSG_FOOTER', 'อัปเดตล่าสุด {updated_at} น. ข้อความนี้จัดทำขึ้นโดยอัตโนมัติหากข้อมูลผลรางวัลมีการระบุผิดพลาดขอน้อมรับและขออภัยในความไม่สะดวก'),
         // ใช้สำหรับ auto notification เมื่อผลหวยออก (ส่งผลรางวัลครบ)
         'line_template' => env('LOTTERY_MSG_LINE', "ผลหวยออกแล้ว\nงวดวันที่: {draw_date}\nรางวัลที่ 1: {first_prize}\nเลขหน้า 3 ตัว: {front_three}\nเลขท้าย 3 ตัว: {back_three}\nเลขท้าย 2 ตัว: {last_two}\nข้างเคียงรางวัลที่ 1: {near_first}"),

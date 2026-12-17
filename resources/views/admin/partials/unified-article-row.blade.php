@@ -93,10 +93,16 @@
       $thumbUrl = $thumbPath ? \Illuminate\Support\Facades\Storage::disk('public')->url($thumbPath) : null;
   } elseif ($plan && ($plan->is_lottery || $plan->type === 'หวย')) {
       $expectedSlug = \App\Models\LotteryResult::slugForDate($plan->publish_date);
-      $pregenPath = "articles/{$plan->publish_date->year}/{$expectedSlug}/{$expectedSlug}_landscape.svg";
-      if (\Illuminate\Support\Facades\Storage::disk('public')->exists($pregenPath)) {
-          $thumbUrl = \Illuminate\Support\Facades\Storage::disk('public')->url($pregenPath);
-          $previewTitle = "สลากกินแบ่งรัฐบาล งวด {$plan->publish_date->format('d/m/')}" . ($plan->publish_date->year + 543);
+      $pregenCandidates = [
+          "articles/{$plan->publish_date->year}/{$expectedSlug}/{$expectedSlug}_cover.png",
+          "articles/{$plan->publish_date->year}/{$expectedSlug}/{$expectedSlug}_landscape.svg",
+      ];
+      foreach ($pregenCandidates as $pregenPath) {
+          if (\Illuminate\Support\Facades\Storage::disk('public')->exists($pregenPath)) {
+              $thumbUrl = \Illuminate\Support\Facades\Storage::disk('public')->url($pregenPath);
+              $previewTitle = "สลากกินแบ่งรัฐบาล งวด {$plan->publish_date->format('d/m/')}" . ($plan->publish_date->year + 543);
+              break;
+          }
       }
   }
 

@@ -2,10 +2,20 @@
   <div class="container footer-grid">
     <div class="footer-brand">
       <div class="brand brand--footer" aria-label="Supernumber">
-        <div class="brand-mark">S</div>
+        <div class="brand-mark">
+          <img
+            src="{{ asset('images/supernumber-logo.png') }}?v={{ substr(md5_file(public_path('images/supernumber-logo.png')), 0, 8) }}"
+            alt="Supernumber"
+            class="brand-mark__img"
+            width="257"
+            height="480"
+            loading="lazy"
+            decoding="async"
+          />
+        </div>
         <div class="brand-text">
-          <div class="brand-title">NUMBER</div>
-          <div class="brand-sub">SUPERNUMBER</div>
+          <div class="brand-title">SUPERNUMBER</div>
+          <div class="brand-sub">แค่เปลี่ยนเบอร์ชีวิตคุณก็เปลี่ยน</div>
         </div>
       </div>
       <p class="footer-note">

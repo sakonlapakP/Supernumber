@@ -152,10 +152,95 @@ class LineLotteryImageService
             && is_file($this->fontPath('Kanit-500.ttf'));
     }
 
+    public function resolveBlankTemplatePath(LotteryResult $result): ?string
+    {
+        $drawDate = $result->source_draw_date ?? $result->draw_date ?? now('Asia/Bangkok');
+        $slug = $this->resolveArticleSlug($result);
+        $relativePath = "articles/{$drawDate->year}/{$slug}/{$slug}_result_blank.png";
+
+        $disk = Storage::disk('public');
+        if (! $disk->exists($relativePath)) {
+            return null;
+        }
+
+        $absolutePath = $disk->path($relativePath);
+
+        return is_file($absolutePath) && is_readable($absolutePath) ? $absolutePath : null;
+    }
+
+    public function renderFromBlankTemplate(LotteryResult $result, string $blankAbsolutePath): ?string
+    {
+        if (! function_exists('imagecreatefrompng') || ! function_exists('imagepng') || ! function_exists('imagettftext')) {
+            return null;
+        }
+
+        $fontPath = $this->fontPath('Kanit-700.ttf');
+        if (! is_file($fontPath) || ! is_file($blankAbsolutePath)) {
+            return null;
+        }
+
+        if (! $result->relationLoaded('prizes')) {
+            $result->load('prizes');
+        }
+
+        $image = @imagecreatefrompng($blankAbsolutePath);
+        if ($image === false) {
+            return null;
+        }
+
+        try {
+            imagealphablending($image, true);
+            imagesavealpha($image, true);
+
+            $panelDark = imagecolorallocate($image, 42, 26, 16);
+
+            $prizes = $result->prizes;
+            $firstPrize = $this->pickFirstPrizeNumber($prizes, 'รางวัลที่ 1', '-');
+            $frontThree = $this->pickPrizeNumbers($prizes, 'เลขหน้า 3 ตัว', 2);
+            $backThree = $this->pickPrizeNumbers($prizes, 'เลขท้าย 3 ตัว', 2);
+            $lastTwo = $this->pickFirstPrizeNumber($prizes, 'เลขท้าย 2 ตัว', '-');
+
+            while (count($frontThree) < 2) {
+                $frontThree[] = '-';
+            }
+
+            while (count($backThree) < 2) {
+                $backThree[] = '-';
+            }
+
+            // Stamp prize numbers onto the pre-rendered blank white panels (1200x1200 layout)
+            $this->drawCenteredLetterSpacedText($image, $firstPrize, $fontPath, 120, 600, 585, $panelDark, 8);
+
+            $this->drawCenteredText($image, $frontThree[0], $fontPath, 72, 243, 854, $panelDark);
+            $this->drawCenteredText($image, $frontThree[1], $fontPath, 72, 243, 1004, $panelDark);
+
+            $this->drawCenteredText($image, $backThree[0], $fontPath, 72, 600, 854, $panelDark);
+            $this->drawCenteredText($image, $backThree[1], $fontPath, 72, 600, 1004, $panelDark);
+
+            $this->drawCenteredText($image, $lastTwo, $fontPath, 122, 957, 950, $panelDark);
+
+            ob_start();
+            imagepng($image);
+            $binary = ob_get_clean();
+
+            return is_string($binary) ? $binary : null;
+        } finally {
+            imagedestroy($image);
+        }
+    }
+
     public function renderFallbackPng(LotteryResult $result): ?string
     {
         if (! $this->canRenderFallbackPng()) {
             return null;
+        }
+
+        $blankTemplatePath = $this->resolveBlankTemplatePath($result);
+        if ($blankTemplatePath !== null) {
+            $stamped = $this->renderFromBlankTemplate($result, $blankTemplatePath);
+            if ($stamped !== null) {
+                return $stamped;
+            }
         }
 
         if (! $result->relationLoaded('prizes')) {

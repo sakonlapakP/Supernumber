@@ -85,6 +85,8 @@ const width = mode === 'landscape' ? 1582 : 1254;
 const height = mode === 'landscape' ? 994 : 1254;
 
 const bgUri = toDataUri(bgPath);
+const logoPath = path.join(rootDir, 'public/images/assets/shared/supernumber-crown-logo.png');
+const logoUri = fs.existsSync(logoPath) ? toDataUri(logoPath) : null;
 const fontKanit500 = toDataUri(path.join(rootDir, 'public/fonts/Kanit-500.ttf'));
 const fontKanit600 = toDataUri(path.join(rootDir, 'public/fonts/Kanit-600.ttf'));
 const fontKanit700 = toDataUri(path.join(rootDir, 'public/fonts/Kanit-700.ttf'));
@@ -181,16 +183,16 @@ const html = `<!DOCTYPE html>
     z-index: 4;
   }
 
-  /* Top brand header: [S] square gold mark ONLY flanked by thin gold lines */
+  /* Top brand header: official crown S NUMBER logo flanked by thin gold lines */
   .brand-header {
     position: absolute;
-    top: ${isLandscape ? '52px' : '56px'};
+    top: ${isLandscape ? '44px' : '48px'};
     left: ${isLandscape ? '76px' : '72px'};
     right: ${isLandscape ? '76px' : '72px'};
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 22px;
+    gap: 24px;
     z-index: 5;
   }
 
@@ -208,6 +210,13 @@ const html = `<!DOCTYPE html>
     display: flex;
     align-items: center;
     justify-content: center;
+  }
+
+  .brand-logo-img {
+    height: ${isLandscape ? '104px' : '112px'};
+    width: auto;
+    display: block;
+    filter: drop-shadow(0 4px 14px rgba(0, 0, 0, 0.55));
   }
 
   .brand-mark {
@@ -230,7 +239,7 @@ const html = `<!DOCTYPE html>
   /* Center-top typography block */
   .hero-text {
     position: absolute;
-    top: ${heroTop ?? (isLandscape ? 148 : 172)}px;
+    top: ${heroTop ?? (isLandscape ? 178 : 196)}px;
     left: ${isLandscape ? '76px' : '60px'};
     right: ${isLandscape ? '76px' : '60px'};
     text-align: center;
@@ -329,7 +338,7 @@ const html = `<!DOCTYPE html>
     <div class="brand-header">
       <div class="brand-line"></div>
       <div class="brand-logo">
-        <div class="brand-mark">S</div>
+        ${logoUri ? `<img class="brand-logo-img" src="${logoUri}" alt="Supernumber" />` : '<div class="brand-mark">S</div>'}
       </div>
       <div class="brand-line right"></div>
     </div>

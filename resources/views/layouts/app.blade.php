@@ -65,21 +65,66 @@
     <style>
         /* Precision Branding Overrides */
         .brand-mark {
-            font-family: "Playfair Display", Georgia, "Times New Roman", serif !important;
-            -webkit-font-smoothing: antialiased !important;
-            -moz-osx-font-smoothing: grayscale !important;
-            text-rendering: optimizeLegibility !important;
+            display: inline-flex !important;
+            align-items: center !important;
+            justify-content: center !important;
+            width: auto !important;
+            height: 46px !important;
+            padding: 0 !important;
+            border: 0 !important;
+            border-radius: 0 !important;
+            background: transparent !important;
+            box-shadow: none !important;
+            flex: 0 0 auto !important;
+        }
+        .brand-mark__img {
+            display: block !important;
+            height: 100% !important;
+            width: auto !important;
+            max-width: none !important;
+            object-fit: contain !important;
+        }
+        .brand--footer .brand-mark {
+            height: 54px !important;
+        }
+        @media (max-width: 768px) {
+            .brand-mark {
+                height: 40px !important;
+            }
+            .brand--footer .brand-mark {
+                height: 48px !important;
+            }
         }
         .brand-title {
             font-family: Kanit, sans-serif !important;
             -webkit-font-smoothing: antialiased !important;
             -moz-osx-font-smoothing: grayscale !important;
             font-weight: 800 !important;
+            letter-spacing: 0.06em !important;
+            line-height: 1.05 !important;
         }
         .brand-sub {
             font-family: Kanit, sans-serif !important;
             -webkit-font-smoothing: antialiased !important;
             -moz-osx-font-smoothing: grayscale !important;
+            font-size: 11px !important;
+            font-weight: 500 !important;
+            letter-spacing: 0.01em !important;
+            text-transform: none !important;
+            line-height: 1.3 !important;
+            color: rgba(241, 194, 109, 0.85) !important;
+        }
+        .brand--footer .brand-sub {
+            font-size: 12px !important;
+            letter-spacing: 0.01em !important;
+        }
+        @media (max-width: 768px) {
+            .brand-sub {
+                font-size: 10px !important;
+            }
+            .brand--footer .brand-sub {
+                font-size: 11px !important;
+            }
         }
         /* Unbreakable Link Color */
         #sn-cookie-consent .cookie-consent__link,

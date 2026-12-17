@@ -60,7 +60,17 @@
 <section class="article-detail__lottery-fallback" aria-label="ภาพสรุปผลสลากกินแบ่งรัฐบาล {{ $thaiDateLabel }}">
   <div class="article-detail__lottery-fallback-shell">
     <div class="lottery-header">
-      <div class="lottery-logo-box">S</div>
+      <div class="lottery-logo-box">
+        <img
+          src="{{ asset('images/supernumber-logo.png') }}?v={{ substr(md5_file(public_path('images/supernumber-logo.png')), 0, 8) }}"
+          alt="Supernumber"
+          class="lottery-logo-box__img"
+          width="257"
+          height="480"
+          loading="lazy"
+          decoding="async"
+        />
+      </div>
       <p class="lottery-brand-text">SUPERNUMBER</p>
     </div>
     
