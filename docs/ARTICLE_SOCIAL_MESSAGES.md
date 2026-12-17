@@ -51,6 +51,7 @@
   - หาก `fb_post_message` ว่าง: ใช้ Template กลาง / โครงสร้างเดิมของบทความตามประเภท (Standard / Multi-Card / Lottery)
 
 - **LINE OA Broadcast (`App\Services\LineNotifier::broadcastArticle()` / `buildArticleBroadcastText()`):**
+  - **การส่งแบบ Manual จากหน้า `/admin/articles`:** ปุ่ม **Broadcast LINE OA (ผู้ติดตามทั้งหมด)** ในเมนู **จัดการ** ของบทความที่เผยแพร่แล้ว (เปิดใช้งานพร้อม Modal ยืนยันพิมพ์ `confirm` ก่อนส่งจริง และเปลี่ยนเป็นปุ่ม `Broadcast แล้ว` แบบ disabled อัตโนมัติหลังส่งสำเร็จเพื่อป้องกันส่งซ้ำ)
   - **รูปภาพ:** ส่งเฉพาะรูปสี่เหลี่ยมจัตุรัส `1:1` (`cover_image_square_path` หรือรูปที่ระบุเพิ่มเติม) คู่กับข้อความเท่านั้น **ไม่ใช้รูปแนวนอน** (`cover_image_landscape_path` หรือ `cover_image_path`)
   - **ข้อความ:** หาก `line_broadcast_message` มีข้อความ: แทนค่าตัวแปร `{title}`, `{excerpt}`, `{article_url}` และหากยังไม่มี URL บทความในข้อความ ระบบจะต่อ `\n\nอ่านเพิ่มเติม: {article_url}` ให้อัตโนมัติ
   - หาก `line_broadcast_message` ว่าง: ใช้ Template กลางจาก `services.lottery.line_template_broadcast`

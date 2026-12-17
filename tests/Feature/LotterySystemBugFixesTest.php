@@ -561,15 +561,24 @@ class LotterySystemBugFixesTest extends TestCase
             ->assertSessionHas('status_message', 'ส่งบทความเข้ากลุ่ม LINE เรียบร้อยแล้ว ✅');
     }
 
-    public function test_admin_articles_broadcast_button_is_disabled(): void
+    public function test_admin_articles_broadcast_button_is_enabled_with_confirmation(): void
     {
         $article = Article::create([
-            'title' => 'บทความทดสอบปิดปุ่ม Broadcast',
-            'slug' => 'disabled-broadcast-button-test',
+            'title' => 'บทความทดสอบเปิดปุ่ม Broadcast',
+            'slug' => 'enabled-broadcast-button-test',
             'excerpt' => 'รายละเอียดสั้นๆ',
             'content' => '<p>เนื้อหา</p>',
             'is_published' => true,
             'is_line_broadcasted' => false,
+        ]);
+
+        $broadcastedArticle = Article::create([
+            'title' => 'บทความที่ Broadcast ไปแล้ว',
+            'slug' => 'already-broadcasted-button-test',
+            'excerpt' => 'รายละเอียดสั้นๆ',
+            'content' => '<p>เนื้อหา</p>',
+            'is_published' => true,
+            'is_line_broadcasted' => true,
         ]);
 
         $manager = $this->createManager();
@@ -577,9 +586,13 @@ class LotterySystemBugFixesTest extends TestCase
         $this->withSession($this->managerSession($manager))
             ->get(route('admin.articles'))
             ->assertOk()
-            ->assertSee('📢 Broadcast (ผู้ติดตามทั้งหมด)')
-            ->assertSee('disabled aria-disabled="true"', false)
-            ->assertDontSee(route('admin.articles.broadcast-line', $article), false);
+            ->assertSee('Broadcast LINE OA (ผู้ติดตามทั้งหมด)')
+            ->assertSee(route('admin.articles.broadcast-line', $article), false)
+            ->assertSee('onsubmit="return handleShareConfirmSubmit(event, this)"', false)
+            ->assertSee('data-confirm-channel="LINE Official (Broadcast ผู้ติดตามทั้งหมด)"', false)
+            ->assertSee('Broadcast แล้ว')
+            ->assertDontSee('title="ปิดใช้งานชั่วคราว"', false)
+            ->assertDontSee(route('admin.articles.broadcast-line', $broadcastedArticle), false);
     }
 
     protected function tearDown(): void

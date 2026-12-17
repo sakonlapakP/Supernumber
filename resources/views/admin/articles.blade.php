@@ -1122,6 +1122,11 @@
         color: #047857;
       }
       .row-action-menu .row-action-item--line:hover svg { color: #047857; }
+      .row-action-menu .row-action-item--broadcast:hover {
+        background: #f5f3ff !important;
+        color: #6d28d9;
+      }
+      .row-action-menu .row-action-item--broadcast:hover svg { color: #6d28d9; }
       .row-action-menu .row-action-item--danger {
         color: #dc2626 !important;
         font-weight: 600;
