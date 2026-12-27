@@ -6546,8 +6546,8 @@ Route::get('/cron/publish/{secret}', function ($secret) {
 
 Route::get('/cron/clear-all-caches/{secret}', function ($secret) {
     $expectedSecret = config('app.cron_secret', env('CRON_SECRET', ''));
-    if ($expectedSecret === '' || $secret !== $expectedSecret) {
-        return "Invalid Secret";
+    if ($expectedSecret === '' || !hash_equals((string) $expectedSecret, (string) $secret)) {
+        return response('Invalid Secret', 403);
     }
     
     \Illuminate\Support\Facades\Artisan::call('view:clear');
@@ -6557,6 +6557,31 @@ Route::get('/cron/clear-all-caches/{secret}', function ($secret) {
     
     return "SUCCESS: All caches have been cleared! Now your button should appear. <br><a href='/admin/articles'>กลับหน้าบทความ</a>";
 });
+
+Route::get('/cron/migrate/{secret}', function ($secret) {
+    $expectedSecret = config('app.cron_secret', env('CRON_SECRET', ''));
+    if ($expectedSecret === '' || !hash_equals((string) $expectedSecret, (string) $secret)) {
+        return response('Unauthorized', 403);
+    }
+
+    try {
+        \Illuminate\Support\Facades\Artisan::call('migrate', ['--force' => true]);
+        $migrateOutput = trim(\Illuminate\Support\Facades\Artisan::output());
+
+        \Illuminate\Support\Facades\Artisan::call('view:clear');
+        \Illuminate\Support\Facades\Artisan::call('cache:clear');
+        \Illuminate\Support\Facades\Artisan::call('config:clear');
+        \Illuminate\Support\Facades\Artisan::call('route:clear');
+
+        return response(
+            "SUCCESS: Migrations and cache clear completed.\n\n" . ($migrateOutput !== '' ? $migrateOutput : '(Nothing to migrate)'),
+            200,
+            ['Content-Type' => 'text/plain; charset=UTF-8']
+        );
+    } catch (\Throwable $e) {
+        return response('Migration Error: ' . $e->getMessage(), 500, ['Content-Type' => 'text/plain; charset=UTF-8']);
+    }
+})->name('cron.migrate');
 
 // NOTE: /cron/git-sync was removed — writing arbitrary remote content to server files is a Remote Code Execution risk.
 

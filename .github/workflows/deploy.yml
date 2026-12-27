@@ -55,7 +55,7 @@ jobs:
           README.md
           .env
 
-    - name: 🔧 Run Laravel Optimization
+    - name: 🔧 Run Laravel Migrations & Optimization
       uses: appleboy/ssh-action@master
       continue-on-error: true
       with:
@@ -64,15 +64,16 @@ jobs:
         key: ${{ secrets.PROD_SSH_KEY }}
         script: |
           cd domains/supernumber.co.th/public_html
+          php -d memory_limit=512M artisan migrate --force
           php -d memory_limit=512M artisan optimize:clear
           php -d memory_limit=512M artisan cache:clear
           php -d memory_limit=512M artisan config:clear
 
-    - name: 🌐 Run Web-Trigger Cache Clear (Alternative)
+    - name: 🌐 Run Web-Trigger Migrate & Cache Clear (Fallback)
       env:
         CRON_SECRET: ${{ secrets.CRON_SECRET }}
       run: |
-        curl -s "https://supernumber.co.th/cron/clear-all-caches/${CRON_SECRET}" || true
+        curl -fsS "https://supernumber.co.th/cron/migrate/${CRON_SECRET}" || curl -s "https://supernumber.co.th/cron/clear-all-caches/${CRON_SECRET}" || true
       continue-on-error: true
 
     - name: 📝 Prepare Notification Message

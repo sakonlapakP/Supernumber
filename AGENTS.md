@@ -91,6 +91,9 @@
      - รูปปกที่ประกอบเสร็จแล้ว: `{slug}_cover.png` (16:9) และ `{slug}.png` (1:1)
    - จากนั้นอัปเดต `cover_image_path`, `cover_image_square_path`, `cover_image_landscape_path` ให้ชี้ไปยังรูปที่ประกอบเสร็จแล้วในโฟลเดอร์เดียวกัน
    - **วัตถุดิบที่ใช้ซ้ำข้ามบทความเท่านั้น** (เช่น รูปพรีเซนเตอร์/พื้นหลังกลาง): เก็บที่ `public/images/assets/shared/`
+5. **ซิงก์บทความและรูปขึ้น Production เสมอ (ห้ามค้างอยู่แค่ Local DB)**:
+   - ทุกบทความ/แผนใหม่ที่สร้างผ่าน AI ต้องมี **Migration + Seeder** (idempotent) อยู่ใน `database/migrations/` เพื่อให้ Production อัปเดตอัตโนมัติหลัง Deploy (ผ่าน GitHub Actions auto-migrate / `/cron/migrate/{secret}`)
+   - รูปที่ประกอบเสร็จแล้วใน `storage/app/public/articles/{year}/{slug}/` (เฉพาะไฟล์ที่ใช้จริง เช่น `*_cover.png`, `{slug}.png`, `card_*.png` — ห้าม commit ไฟล์ `raw-*`) ต้อง `git add -f` เข้า Git ด้วยเสมอ เพราะ `storage/app/public/.gitignore` ignore ทั้งโฟลเดอร์ไว้เป็นค่าเริ่มต้น มิฉะนั้นรูปบน Production จะขึ้นกรอบหาย (`[?]`)
 
 ---
 
