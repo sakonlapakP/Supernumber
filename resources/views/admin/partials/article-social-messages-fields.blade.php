@@ -3,18 +3,23 @@
   $fbPostMessage = old('fb_post_message', $socialArticle?->fb_post_message ?? '');
   $fbPostType = \App\Models\Article::normalizeFbPostType(old('fb_post_type', $socialArticle?->fb_post_type ?? \App\Models\Article::FB_POST_TYPE_LINK));
   $lineBroadcastMessage = old('line_broadcast_message', $socialArticle?->line_broadcast_message ?? '');
+  $igPostMessage = old('ig_post_message', $socialArticle?->ig_post_message ?? '');
   $savedLineBubbles = old('line_broadcast_bubbles', $socialArticle?->line_broadcast_bubbles ?? null);
   $normalizedLineBubbles = \App\Models\Article::normalizeLineBroadcastBubbles(is_array($savedLineBubbles) ? $savedLineBubbles : null);
 
   $isAutoPostChecked = (bool) old('is_auto_post', $socialArticle ? ($socialArticle->is_auto_post ?? true) : true);
   $isAutoLineBroadcastChecked = (bool) old('is_auto_line_broadcast', $socialArticle ? ($socialArticle->is_auto_line_broadcast ?? false) : false);
+  $isAutoIgPostChecked = (bool) old('is_auto_ig_post', $socialArticle ? ($socialArticle->is_auto_ig_post ?? false) : false);
   $isLineBroadcasted = (bool) ($socialArticle?->is_line_broadcasted ?? false);
+  $isIgPosted = (bool) ($socialArticle?->ig_posted_at !== null);
   $lineRecommendedLength = \App\Models\Article::LINE_BROADCAST_RECOMMENDED_LENGTH;
   $lineWarningLength = \App\Models\Article::LINE_BROADCAST_WARNING_LENGTH;
   $lineMaxLength = \App\Models\Article::LINE_BROADCAST_MAX_LENGTH;
   $lineMaxBubbles = \App\Models\Article::LINE_BROADCAST_MAX_BUBBLES;
+  $igMaxLength = \App\Models\Article::IG_CAPTION_MAX_LENGTH;
 
   $fbInitialMode = trim((string) $fbPostMessage) !== '' ? 'custom' : 'template';
+  $igInitialMode = trim((string) $igPostMessage) !== '' ? 'custom' : 'template';
   if ($normalizedLineBubbles !== null) {
       $lineInitialMode = 'custom';
   } elseif (trim((string) $lineBroadcastMessage) === '') {
@@ -56,10 +61,12 @@
 
   $fbDefaultPreview = app(\App\Services\FacebookPagePoster::class)->buildDefaultMessage($previewArticle);
   $lineDefaultPreview = app(\App\Services\LineNotifier::class)->buildDefaultArticleBroadcastText($previewArticle);
+  $igDefaultPreview = app(\App\Services\InstagramPoster::class)->buildDefaultCaption($previewArticle);
 
   $isFbSpecialTemplate = \App\Models\LotteryResult::isLotterySlug((string) ($previewArticle->slug ?? ''))
       || $previewArticle->isMultiCard();
   $fbRawTemplate = (string) config('services.lottery.fb_template_regular', "{title}\n\n{excerpt}\n\n{article_url}");
+  $igRawTemplate = (string) config('services.lottery.ig_template_regular', "{title}\n\n{excerpt}\n\nอ่านบทความเต็มและเลือกดูเบอร์มงคลได้ที่ www.supernumber.co.th\nLine : @supernumber\n\n#เบอร์มงคล #Supernumber #ดูดวงตัวเลข");
   $lineRawTemplate = trim((string) config('services.lottery.line_template_broadcast', ''))
       ?: "บทความใหม่!\n{title}\n\nอ่านเพิ่มเติม: {article_url}";
   $articleBaseUrl = rtrim((string) config('app.url', url('/')), '/') . '/articles/';
@@ -135,6 +142,38 @@
           'wide' => true,
       ];
   }
+
+  // Exact Instagram image preview matching InstagramPoster (prefers 1:1 square + cards for multi_card Carousel)
+  $igPreviewImages = [];
+  if ($isMultiCardPreview) {
+      $igHeroPath = $coverSquarePath !== '' ? $coverSquarePath : ($coverFallbackPath !== '' ? $coverFallbackPath : $coverLandscapePath);
+      if ($igHeroPath !== '') {
+          $igPreviewImages[] = [
+              'url' => asset('storage/' . ltrim($igHeroPath, '/')),
+              'label' => 'รูปปก 1:1',
+          ];
+      }
+      foreach (\App\Models\Article::normalizeCardSections($previewArticle->card_sections) ?? [] as $idx => $card) {
+          $cPath = trim((string) ($card['image_path'] ?? ''));
+          if ($cPath !== '' && count($igPreviewImages) < 10) {
+              $igPreviewImages[] = [
+                  'url' => asset('storage/' . ltrim($cPath, '/')),
+                  'label' => 'การ์ด ' . ($idx + 1),
+              ];
+          }
+      }
+  } else {
+      $igSinglePath = $coverSquarePath !== '' ? $coverSquarePath : ($coverFallbackPath !== '' ? $coverFallbackPath : $coverLandscapePath);
+      if ($igSinglePath !== '') {
+          $igPreviewImages[] = [
+              'url' => asset('storage/' . ltrim($igSinglePath, '/')),
+              'label' => 'รูปปก 1:1',
+          ];
+      }
+  }
+  $igPreviewModeLabel = count($igPreviewImages) >= 2
+      ? 'Carousel · ' . count($igPreviewImages) . ' รูป'
+      : 'Single Image · รูปเดี่ยว 1:1';
 
   // Exact LINE default image preview matching LineNotifier::broadcastArticle (1:1 raster PNG/JPG only)
   $lineDefaultImageUrl = '';
@@ -260,6 +299,11 @@
     color: #6d28d9;
     border-color: #ddd6fe;
   }
+  .article-tab-badge--ig {
+    background: #fdf2f8;
+    color: #be185d;
+    border-color: #fbcfe8;
+  }
   .article-tab-panel {
     padding: 24px 24px 26px;
     background: #ffffff;
@@ -289,6 +333,9 @@
   .social-card--line {
     border-color: #d1fae5;
   }
+  .social-card--ig {
+    border-color: #fbcfe8;
+  }
   .social-card__head {
     display: flex;
     align-items: center;
@@ -305,6 +352,10 @@
   .social-card--line .social-card__head {
     background: linear-gradient(135deg, #f7fef9 0%, #ecfdf5 100%);
     border-bottom-color: #d1fae5;
+  }
+  .social-card--ig .social-card__head {
+    background: linear-gradient(135deg, #fff7fb 0%, #fdf2f8 100%);
+    border-bottom-color: #fbcfe8;
   }
   .social-card__brand {
     display: flex;
@@ -326,6 +377,10 @@
   }
   .social-card--line .social-card__icon {
     background: #06c755;
+    color: #ffffff;
+  }
+  .social-card--ig .social-card__icon {
+    background: linear-gradient(135deg, #f59e0b 0%, #ec4899 50%, #7c3aed 100%);
     color: #ffffff;
   }
   .social-card__title {
@@ -372,6 +427,11 @@
     background: #dcfce7;
     color: #065f46;
     border: 1px solid #86efac;
+  }
+  .social-card--ig .social-card__mode-pill {
+    background: #fce7f3;
+    color: #9d174d;
+    border: 1px solid #f9a8d4;
   }
   .social-card__mode-pill::before {
     content: "";
@@ -428,6 +488,9 @@
   }
   .social-card--line .social-switch__input:checked {
     background: #06c755;
+  }
+  .social-card--ig .social-switch__input:checked {
+    background: #db2777;
   }
   .social-switch__input:checked::after {
     transform: translateX(18px);
@@ -1146,6 +1209,118 @@
     </div>
   </div>
 
+  {{-- ==================== Card 3: Instagram Business ==================== --}}
+  <div
+    class="social-card social-card--ig"
+    data-ig-card
+    data-ig-initial-mode="{{ $igInitialMode }}"
+    data-ig-live-template="{{ $isFbSpecialTemplate ? '' : $igRawTemplate }}"
+    data-ig-max-len="{{ $igMaxLength }}"
+  >
+    <div class="social-card__head">
+      <div class="social-card__brand">
+        <span class="social-card__icon" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="5" /><circle cx="12" cy="12" r="4" /><circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none" /></svg>
+        </span>
+        <div>
+          <h3 class="social-card__title">
+            <span>Instagram</span>
+            <span id="ig_active_mode_pill" class="social-card__mode-pill">
+              {{ $igInitialMode === 'custom' ? 'จะส่ง: แคปชันที่เขียนเอง' : 'จะส่ง: Template กลาง' }}
+            </span>
+            @if ($isIgPosted)
+              <span class="social-card__sent-pill">แชร์แล้ว</span>
+            @endif
+          </h3>
+          <p class="social-card__subtitle">โพสต์ลงบัญชี Instagram Business (รูปเดี่ยว 1:1 หรือ Carousel หลายรูปอัตโนมัติ)</p>
+        </div>
+      </div>
+
+      <label class="social-switch" for="social_is_auto_ig_post">
+        <input type="hidden" name="is_auto_ig_post" value="0">
+        <span class="social-switch__label">แชร์อัตโนมัติ</span>
+        <input
+          type="checkbox"
+          id="social_is_auto_ig_post"
+          class="social-switch__input"
+          name="is_auto_ig_post"
+          value="1"
+          data-social-toggle="ig"
+          {{ $isAutoIgPostChecked ? 'checked' : '' }}
+        >
+      </label>
+    </div>
+
+    <div class="social-card__body">
+      <div class="social-mode-row">
+        <div class="social-mode-bar" role="radiogroup" aria-label="เลือกวิธีส่งแคปชัน Instagram">
+          <button type="button" role="radio" aria-checked="{{ $igInitialMode === 'template' ? 'true' : 'false' }}" class="social-mode-btn {{ $igInitialMode === 'template' ? 'is-active' : '' }}" data-ig-mode-btn="template">
+            <span class="social-mode-btn__dot" aria-hidden="true"></span>
+            <span>ใช้ Template กลาง</span>
+          </button>
+          <button type="button" role="radio" aria-checked="{{ $igInitialMode === 'custom' ? 'true' : 'false' }}" class="social-mode-btn {{ $igInitialMode === 'custom' ? 'is-active' : '' }}" data-ig-mode-btn="custom">
+            <span class="social-mode-btn__dot" aria-hidden="true"></span>
+            <span>เขียนแคปชันเอง</span>
+          </button>
+        </div>
+        <div class="social-mode-tools">
+          <span id="ig_post_message_counter" class="social-count-pill">Template กลาง</span>
+          <button type="button" id="ig_fill_from_template_btn" class="social-link-btn" style="{{ $igInitialMode === 'custom' ? '' : 'display:none;' }}">ดึงจาก Template กลาง</button>
+          <a href="{{ route('admin.auto-messages') }}" target="_blank" id="ig_edit_template_link" class="social-link-btn" style="{{ $igInitialMode === 'template' ? '' : 'display:none;' }}">แก้ Template กลาง</a>
+        </div>
+      </div>
+
+      <div class="social-output-label">
+        <span id="ig_output_heading">{{ $igInitialMode === 'custom' ? 'แคปชันที่จะส่งจริง (เขียนเอง)' : 'แคปชันที่จะส่งจริง (จาก Template กลาง)' }}</span>
+      </div>
+
+      <div
+        id="ig_media_preview_strip"
+        class="social-media-preview {{ $igPreviewImages === [] ? 'social-media-preview--warn' : '' }}"
+      >
+        <div class="social-media-preview__thumbs" id="ig_media_preview_thumbs">
+          @foreach($igPreviewImages as $img)
+            <img
+              src="{{ $img['url'] }}"
+              alt="{{ $img['label'] }}"
+              title="{{ $img['label'] }}"
+              class="social-media-preview__thumb"
+            />
+          @endforeach
+        </div>
+        <div class="social-media-preview__info">
+          <span class="social-media-preview__title" id="ig_media_preview_title">รูปที่จะแสดงบน Instagram ({{ $igPreviewModeLabel }})</span>
+          <span class="social-media-preview__sub" id="ig_media_preview_sub">
+            @if($igPreviewImages === [])
+              ยังไม่ได้อัปโหลดรูปปกในแท็บ "เนื้อหาบทความ" — Instagram บังคับต้องมีรูปภาพอย่างน้อย 1 รูป
+            @elseif(count($igPreviewImages) >= 2)
+              โพสต์เป็น Carousel เลื่อนดูหลายรูป (ระบบแปลงไฟล์เป็น JPEG อัตโนมัติตามข้อกำหนด Instagram)
+            @else
+              ใช้รูปปก 1:1 เป็นหลัก และแปลงไฟล์เป็น JPEG อัตโนมัติตามข้อกำหนด Instagram
+            @endif
+          </span>
+        </div>
+      </div>
+
+      <div id="ig_mode_template_view" class="social-readonly-box" style="{{ $igInitialMode === 'template' ? '' : 'display:none;' }}">
+        <pre id="ig_default_template_body" class="social-readonly-box__pre">{{ $igDefaultPreview }}</pre>
+      </div>
+
+      <div id="ig_mode_custom_view" style="{{ $igInitialMode === 'custom' ? '' : 'display:none;' }}">
+        <textarea
+          id="ig_post_message"
+          name="ig_post_message"
+          class="admin-input"
+          rows="5"
+          maxlength="{{ $igMaxLength }}"
+          style="width: 100%; min-height: 130px; padding-top: 12px;"
+          placeholder="พิมพ์แคปชันสำหรับโพสต์ Instagram (ใส่แฮชแท็กหรือตัวแปร {title}, {excerpt}, {article_url} ได้ สูงสุด 2,200 ตัวอักษร)"
+        >{{ $igPostMessage }}</textarea>
+        <p class="social-helper-note">รองรับสูงสุด 2,200 ตัวอักษรตามข้อกำหนด Instagram (หมายเหตุ: ลิงก์ในแคปชัน IG ไม่สามารถคลิกได้โดยตรง)</p>
+      </div>
+    </div>
+  </div>
+
 </div>
 
 @push('scripts')
@@ -1188,19 +1363,23 @@
       }, true);
     }
 
-    // ---- 2. Sync FB / LINE Badges on the Social Tab Header ----
+    // ---- 2. Sync FB / LINE / IG Badges on the Social Tab Header ----
     const fbToggle = document.querySelector('[data-social-toggle="fb"]');
     const lineToggle = document.querySelector('[data-social-toggle="line"]');
+    const igToggle = document.querySelector('[data-social-toggle="ig"]');
     const fbBadge = document.querySelector('[data-social-tab-badge="fb"]');
     const lineBadge = document.querySelector('[data-social-tab-badge="line"]');
+    const igBadge = document.querySelector('[data-social-tab-badge="ig"]');
 
     const syncSocialTabBadges = () => {
       if (fbBadge && fbToggle) fbBadge.style.display = fbToggle.checked ? 'inline-flex' : 'none';
       if (lineBadge && lineToggle) lineBadge.style.display = lineToggle.checked ? 'inline-flex' : 'none';
+      if (igBadge && igToggle) igBadge.style.display = igToggle.checked ? 'inline-flex' : 'none';
     };
 
     if (fbToggle) fbToggle.addEventListener('change', syncSocialTabBadges);
     if (lineToggle) lineToggle.addEventListener('change', syncSocialTabBadges);
+    if (igToggle) igToggle.addEventListener('change', syncSocialTabBadges);
     syncSocialTabBadges();
 
     // ---- 3. Platform Cards, Mode Switcher & LINE Multi-Bubble Composer ----
@@ -1248,6 +1427,21 @@
     const lineDefaultMediaThumbWrap = document.getElementById('line_default_media_thumb_wrap');
     const lineDefaultMediaTitle = document.getElementById('line_default_media_title');
     const lineDefaultMediaSub = document.getElementById('line_default_media_sub');
+
+    const igCard = document.querySelector('[data-ig-card]');
+    const igModeBtns = Array.from(document.querySelectorAll('[data-ig-mode-btn]'));
+    const igTemplateView = document.getElementById('ig_mode_template_view');
+    const igCustomView = document.getElementById('ig_mode_custom_view');
+    const igDefaultBody = document.getElementById('ig_default_template_body');
+    const igTextarea = document.getElementById('ig_post_message');
+    const igCounter = document.getElementById('ig_post_message_counter');
+    const igFillBtn = document.getElementById('ig_fill_from_template_btn');
+    const igEditLink = document.getElementById('ig_edit_template_link');
+    const igActivePill = document.getElementById('ig_active_mode_pill');
+    const igOutputHeading = document.getElementById('ig_output_heading');
+    const igMaxLen = Number(igCard?.dataset.igMaxLen || 2200);
+    let igMode = igCard?.dataset.igInitialMode || 'template';
+    let igCustomDraft = igTextarea?.value || '';
     const fbMediaPreviewStrip = document.getElementById('fb_media_preview_strip');
     const fbMediaPreviewThumbs = document.getElementById('fb_media_preview_thumbs');
     const fbMediaPreviewTitle = document.getElementById('fb_media_preview_title');
@@ -1730,9 +1924,45 @@
       if (lineCard && lineDefaultBody && lineCard.dataset.lineLiveTemplate) {
         lineDefaultBody.textContent = renderTpl(lineCard.dataset.lineLiveTemplate, { title, excerpt: shortExcerpt, url });
       }
+      if (igCard && igDefaultBody && igCard.dataset.igLiveTemplate) {
+        igDefaultBody.textContent = renderTpl(igCard.dataset.igLiveTemplate, { title, excerpt: rawExcerpt, url });
+      }
 
       refreshFbUi();
       refreshLineUi();
+      refreshIgUi();
+    };
+
+    const refreshIgUi = () => {
+      igModeBtns.forEach((btn) => {
+        const active = btn.dataset.igModeBtn === igMode;
+        btn.classList.toggle('is-active', active);
+        btn.setAttribute('aria-checked', active ? 'true' : 'false');
+      });
+      if (igTemplateView) igTemplateView.style.display = igMode === 'template' ? '' : 'none';
+      if (igCustomView) igCustomView.style.display = igMode === 'custom' ? '' : 'none';
+      if (igFillBtn) igFillBtn.style.display = igMode === 'custom' ? '' : 'none';
+      if (igEditLink) igEditLink.style.display = igMode === 'template' ? '' : 'none';
+
+      const customLen = countChars((igTextarea?.value || '').trim());
+      if (igActivePill) {
+        if (igMode === 'custom' && customLen > 0) igActivePill.textContent = 'จะส่ง: แคปชันที่เขียนเอง';
+        else if (igMode === 'custom') igActivePill.textContent = 'จะส่ง: Template กลาง (ยังไม่ได้พิมพ์)';
+        else igActivePill.textContent = 'จะส่ง: Template กลาง';
+      }
+      if (igOutputHeading) {
+        igOutputHeading.textContent = igMode === 'custom'
+          ? 'แคปชันที่จะส่งจริง (เขียนเอง)'
+          : 'แคปชันที่จะส่งจริง (จาก Template กลาง)';
+      }
+      if (igCounter) {
+        if (igMode === 'template') {
+          const len = countChars((igDefaultBody?.textContent || '').trim());
+          igCounter.textContent = `${len.toLocaleString()} / ${igMaxLen.toLocaleString()} ตัวอักษร`;
+        } else {
+          igCounter.textContent = `${customLen.toLocaleString()} / ${igMaxLen.toLocaleString()} ตัวอักษร`;
+        }
+      }
     };
 
     const refreshFbUi = () => {
@@ -1916,6 +2146,39 @@
         fbCustomDraft = fbTextarea.value;
         refreshFbUi();
         if (lineMode === 'same_as_fb') refreshLineUi();
+      });
+    }
+
+    igModeBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const nextMode = btn.dataset.igModeBtn;
+        if (nextMode === igMode) return;
+        if (igMode === 'custom' && igTextarea) {
+          igCustomDraft = igTextarea.value;
+          igTextarea.value = '';
+        }
+        igMode = nextMode;
+        if (igMode === 'custom' && igTextarea && igTextarea.value.trim() === '' && igCustomDraft.trim() !== '') {
+          igTextarea.value = igCustomDraft;
+        }
+        refreshIgUi();
+        if (igMode === 'custom' && igTextarea) igTextarea.focus();
+      });
+    });
+
+    if (igFillBtn && igTextarea && igDefaultBody) {
+      igFillBtn.addEventListener('click', () => {
+        igTextarea.value = (igDefaultBody.textContent || '').trim();
+        igCustomDraft = igTextarea.value;
+        refreshIgUi();
+        igTextarea.focus();
+      });
+    }
+
+    if (igTextarea) {
+      igTextarea.addEventListener('input', () => {
+        igCustomDraft = igTextarea.value;
+        refreshIgUi();
       });
     }
 

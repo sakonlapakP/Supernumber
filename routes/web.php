@@ -3080,6 +3080,8 @@ Route::prefix('admin')->name('admin.')->group(function () use (
             'LINE_ADMIN_USER_ID',
             'FB_PAGE_ID',
             'FB_PAGE_ACCESS_TOKEN',
+            'IG_BUSINESS_ACCOUNT_ID',
+            'IG_ACCESS_TOKEN',
         ]);
         $baseUrl = rtrim((string) config('app.url', url('/')), '/');
         $webhookUrl = $baseUrl . route('line.webhook', [], false);
@@ -3113,6 +3115,8 @@ Route::prefix('admin')->name('admin.')->group(function () use (
             'line_admin_user_id' => ['nullable', 'string', 'max:255'],
             'fb_page_id' => ['nullable', 'string', 'max:255'],
             'fb_page_access_token' => ['nullable', 'string', 'max:4000'],
+            'ig_business_account_id' => ['nullable', 'string', 'max:255'],
+            'ig_access_token' => ['nullable', 'string', 'max:4000'],
         ]);
 
         try {
@@ -3124,6 +3128,8 @@ Route::prefix('admin')->name('admin.')->group(function () use (
             $adminUserId = trim((string) ($data['line_admin_user_id'] ?? ''));
             $fbPageId = trim((string) ($data['fb_page_id'] ?? ''));
             $fbToken = trim((string) ($data['fb_page_access_token'] ?? ''));
+            $igBusinessAccountId = trim((string) ($data['ig_business_account_id'] ?? ''));
+            $igAccessToken = trim((string) ($data['ig_access_token'] ?? ''));
 
             $environmentEditor->setMany([
                 'LINE_CHANNEL_ACCESS_TOKEN' => $token,
@@ -3134,6 +3140,8 @@ Route::prefix('admin')->name('admin.')->group(function () use (
                 'LINE_ADMIN_USER_ID' => $adminUserId,
                 'FB_PAGE_ID' => $fbPageId,
                 'FB_PAGE_ACCESS_TOKEN' => $fbToken,
+                'IG_BUSINESS_ACCOUNT_ID' => $igBusinessAccountId,
+                'IG_ACCESS_TOKEN' => $igAccessToken,
             ]);
 
             config()->set('services.line.channel_access_token', $token);
@@ -3144,6 +3152,8 @@ Route::prefix('admin')->name('admin.')->group(function () use (
             config()->set('services.line.admin_user_id', $adminUserId);
             config()->set('services.facebook.page_id', $fbPageId);
             config()->set('services.facebook.page_access_token', $fbToken);
+            config()->set('services.instagram.business_account_id', $igBusinessAccountId);
+            config()->set('services.instagram.access_token', $igAccessToken);
 
             Artisan::call('config:clear');
         } catch (\Throwable $e) {
@@ -3506,6 +3516,8 @@ Route::prefix('admin')->name('admin.')->group(function () use (
             'LOTTERY_MSG_LINE_LOTTERY_MANUAL',
             'LOTTERY_MSG_LINE_REGULAR_MANUAL',
             'LOTTERY_MSG_LINE_BROADCAST',
+            'LOTTERY_MSG_IG_LOTTERY',
+            'LOTTERY_MSG_IG_REGULAR',
         ]);
 
         // Fallback to config defaults if env is empty
@@ -3516,6 +3528,8 @@ Route::prefix('admin')->name('admin.')->group(function () use (
         if (empty($settings['LOTTERY_MSG_LINE_LOTTERY_MANUAL'])) $settings['LOTTERY_MSG_LINE_LOTTERY_MANUAL'] = config('services.lottery.line_template_lottery_manual');
         if (empty($settings['LOTTERY_MSG_LINE_REGULAR_MANUAL'])) $settings['LOTTERY_MSG_LINE_REGULAR_MANUAL'] = config('services.lottery.line_template_regular_manual');
         if (empty($settings['LOTTERY_MSG_LINE_BROADCAST'])) $settings['LOTTERY_MSG_LINE_BROADCAST'] = config('services.lottery.line_template_broadcast');
+        if (empty($settings['LOTTERY_MSG_IG_LOTTERY'])) $settings['LOTTERY_MSG_IG_LOTTERY'] = config('services.lottery.ig_template_lottery');
+        if (empty($settings['LOTTERY_MSG_IG_REGULAR'])) $settings['LOTTERY_MSG_IG_REGULAR'] = config('services.lottery.ig_template_regular');
 
         return view('admin.auto-messages', compact('settings'));
     })->name('auto-messages');
@@ -3535,6 +3549,8 @@ Route::prefix('admin')->name('admin.')->group(function () use (
             'lottery_msg_line_lottery_manual' => ['nullable', 'string', 'max:5000'],
             'lottery_msg_line_regular_manual' => ['nullable', 'string', 'max:5000'],
             'lottery_msg_line_broadcast' => ['nullable', 'string', 'max:500'],
+            'lottery_msg_ig_lottery' => ['nullable', 'string', 'max:2200'],
+            'lottery_msg_ig_regular' => ['nullable', 'string', 'max:2200'],
         ]);
 
         try {
@@ -3545,6 +3561,8 @@ Route::prefix('admin')->name('admin.')->group(function () use (
             $lineLotteryManual = $data['lottery_msg_line_lottery_manual'] ?? '';
             $lineRegularManual = $data['lottery_msg_line_regular_manual'] ?? '';
             $lineBroadcast = $data['lottery_msg_line_broadcast'] ?? '';
+            $igLottery = $data['lottery_msg_ig_lottery'] ?? '';
+            $igRegular = $data['lottery_msg_ig_regular'] ?? '';
 
             $environmentEditor->setMany([
                 'LOTTERY_MSG_FOOTER' => $footer,
@@ -3554,6 +3572,8 @@ Route::prefix('admin')->name('admin.')->group(function () use (
                 'LOTTERY_MSG_LINE_LOTTERY_MANUAL' => $lineLotteryManual,
                 'LOTTERY_MSG_LINE_REGULAR_MANUAL' => $lineRegularManual,
                 'LOTTERY_MSG_LINE_BROADCAST' => $lineBroadcast,
+                'LOTTERY_MSG_IG_LOTTERY' => $igLottery,
+                'LOTTERY_MSG_IG_REGULAR' => $igRegular,
             ]);
 
             config()->set('services.lottery.article_footer', $footer);
@@ -3563,6 +3583,8 @@ Route::prefix('admin')->name('admin.')->group(function () use (
             config()->set('services.lottery.line_template_lottery_manual', $lineLotteryManual);
             config()->set('services.lottery.line_template_regular_manual', $lineRegularManual);
             config()->set('services.lottery.line_template_broadcast', $lineBroadcast);
+            config()->set('services.lottery.ig_template_lottery', $igLottery);
+            config()->set('services.lottery.ig_template_regular', $igRegular);
 
             Artisan::call('config:clear');
         } catch (\Throwable $e) {
@@ -4613,6 +4635,40 @@ Route::prefix('admin')->name('admin.')->group(function () use (
         ]);
     })->name('articles.share-social');
 
+    Route::post('/articles/{article}/share-ig', function (Request $request, Article $article) use ($ensureAdmin, $articleColumnExists) {
+        if ($redirect = $ensureAdmin()) {
+            return $redirect;
+        }
+
+        if (strtolower(trim((string) $request->input('confirmation', ''))) !== 'confirm') {
+            return back()->withErrors(['share_ig' => 'กรุณาพิมพ์ confirm เพื่อยืนยันก่อนแชร์ไปที่ Instagram']);
+        }
+
+        $manualImagePath = trim((string) $request->input('manual_image_url', ''));
+
+        $igResult = app(\App\Services\InstagramPoster::class)->postArticle(
+            $article->fresh() ?? $article,
+            $manualImagePath !== '' ? $manualImagePath : null
+        );
+
+        if ($igResult['success'] ?? false) {
+            $freshArticle = $article->fresh();
+            if ($freshArticle && $articleColumnExists('ig_posted_at') && $freshArticle->ig_posted_at === null) {
+                $freshArticle->forceFill(['ig_posted_at' => now('Asia/Bangkok')])->save();
+            }
+
+            $detail = ($igResult['post_type'] ?? null) === 'carousel' && ! empty($igResult['photo_count'])
+                ? ' (Carousel ' . (int) $igResult['photo_count'] . ' รูป)'
+                : '';
+
+            return back()->with('status_message', 'แชร์ไปที่ Instagram สำเร็จ' . $detail);
+        }
+
+        return back()->withErrors([
+            'share_ig' => 'แชร์ไปที่ Instagram ไม่สำเร็จ: ' . ($igResult['error'] ?? 'Unknown Error'),
+        ]);
+    })->name('articles.share-ig');
+
     Route::post('/articles', function (Request $request) use ($ensureAdmin, $buildArticleSlug, $resolvePlannedArticlePublishedAt, $resolveArticleImageMeta, $sanitizeArticleContent, $articleColumnExists, $ensurePublicStorageLink, $decodeBase64Image, $moveTmpImagesToPermanent, $prepareCardSectionsForStorage, $prepareLineBroadcastBubblesForStorage) {
         if ($redirect = $ensureAdmin()) {
             return $redirect;
@@ -4634,6 +4690,7 @@ Route::prefix('admin')->name('admin.')->group(function () use (
             'line_broadcast_bubbles.*.text' => ['nullable', 'string', 'max:' . Article::LINE_BROADCAST_MAX_LENGTH],
             'line_broadcast_bubbles.*.source' => ['nullable', 'string', Rule::in(['auto_cover', 'cover_square', 'cover_landscape', 'custom'])],
             'line_broadcast_bubbles.*.image_path' => ['nullable', 'string', 'max:500'],
+            'ig_post_message' => ['nullable', 'string', 'max:' . Article::IG_CAPTION_MAX_LENGTH],
             'content' => [$isMultiCard ? 'nullable' : 'required', 'string'],
             'meta_description' => ['nullable', 'string', 'max:2000'],
             'keywords' => ['nullable', 'string'],
@@ -4779,6 +4836,10 @@ Route::prefix('admin')->name('admin.')->group(function () use (
                 $articleData['is_auto_line_broadcast'] = $request->boolean('is_auto_line_broadcast');
             }
 
+            if ($articleColumnExists('is_auto_ig_post')) {
+                $articleData['is_auto_ig_post'] = $request->boolean('is_auto_ig_post');
+            }
+
             if ($articleColumnExists('fb_post_message')) {
                 $articleData['fb_post_message'] = trim((string) ($data['fb_post_message'] ?? '')) ?: null;
             }
@@ -4796,6 +4857,10 @@ Route::prefix('admin')->name('admin.')->group(function () use (
                     $data['line_broadcast_bubbles'] ?? null,
                     $permDir
                 );
+            }
+
+            if ($articleColumnExists('ig_post_message')) {
+                $articleData['ig_post_message'] = trim((string) ($data['ig_post_message'] ?? '')) ?: null;
             }
 
             if ($articleColumnExists('layout_type')) {
@@ -4940,6 +5005,7 @@ Route::prefix('admin')->name('admin.')->group(function () use (
             'line_broadcast_bubbles.*.text' => ['nullable', 'string', 'max:' . Article::LINE_BROADCAST_MAX_LENGTH],
             'line_broadcast_bubbles.*.source' => ['nullable', 'string', Rule::in(['auto_cover', 'cover_square', 'cover_landscape', 'custom'])],
             'line_broadcast_bubbles.*.image_path' => ['nullable', 'string', 'max:500'],
+            'ig_post_message' => ['nullable', 'string', 'max:' . Article::IG_CAPTION_MAX_LENGTH],
             'content' => [$isMultiCard ? 'nullable' : 'required', 'string'],
             'meta_description' => ['nullable', 'string', 'max:2000'],
             'keywords' => ['nullable', 'string'],
@@ -5122,6 +5188,10 @@ Route::prefix('admin')->name('admin.')->group(function () use (
                 $articleData['is_auto_line_broadcast'] = $request->boolean('is_auto_line_broadcast');
             }
 
+            if ($articleColumnExists('is_auto_ig_post')) {
+                $articleData['is_auto_ig_post'] = $request->boolean('is_auto_ig_post');
+            }
+
             if ($articleColumnExists('fb_post_message')) {
                 $articleData['fb_post_message'] = trim((string) ($data['fb_post_message'] ?? '')) ?: null;
             }
@@ -5141,6 +5211,10 @@ Route::prefix('admin')->name('admin.')->group(function () use (
                 );
             }
 
+            if ($articleColumnExists('ig_post_message')) {
+                $articleData['ig_post_message'] = trim((string) ($data['ig_post_message'] ?? '')) ?: null;
+            }
+
             if ($isMultiCard && $articleColumnExists('card_sections')) {
                 $articleData['card_sections'] = $storedCardSections;
             }
@@ -5151,6 +5225,9 @@ Route::prefix('admin')->name('admin.')->group(function () use (
 
             if ($shouldResetNotification) {
                 $articleData['notified_at'] = null;
+                if ($articleColumnExists('ig_posted_at')) {
+                    $articleData['ig_posted_at'] = null;
+                }
             }
 
             if ($articleColumnExists('keywords')) {
@@ -6286,6 +6363,10 @@ Route::post('/direct-save-article/{article}', function (Request $request, Articl
 
     if ($articleColumnExists('is_auto_line_broadcast')) {
         $articleData['is_auto_line_broadcast'] = $request->boolean('is_auto_line_broadcast');
+    }
+
+    if ($articleColumnExists('is_auto_ig_post')) {
+        $articleData['is_auto_ig_post'] = $request->boolean('is_auto_ig_post');
     }
 
     if ($articleColumnExists('keywords')) {

@@ -1117,6 +1117,11 @@
         color: #1d4ed8;
       }
       .row-action-menu .row-action-item--fb:hover svg { color: #1d4ed8; }
+      .row-action-menu .row-action-item--ig:hover {
+        background: #fdf2f8 !important;
+        color: #be185d;
+      }
+      .row-action-menu .row-action-item--ig:hover svg { color: #be185d; }
       .row-action-menu .row-action-item--line:hover {
         background: #ecfdf5 !important;
         color: #047857;
@@ -1688,6 +1693,12 @@
                         Broadcast OA: ยังไม่ส่ง
                       </span>
                     @endif
+                    @if($article->ig_posted_at)
+                      <span style="display: inline-flex; align-items: center; gap: 5px; padding: 2px 9px; border-radius: 999px; font-size: 11px; font-weight: 600; background: #fdf2f8; color: #be185d; border: 1px solid #fbcfe8;">
+                        <span style="width: 6px; height: 6px; border-radius: 999px; background: #db2777; flex-shrink: 0;"></span>
+                        IG: แชร์แล้ว
+                      </span>
+                    @endif
                   @else
                     @if($article->is_auto_post)
                       <span style="display: inline-flex; align-items: center; gap: 5px; padding: 2px 9px; border-radius: 999px; font-size: 11px; font-weight: 600; background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe;">
@@ -1709,6 +1720,17 @@
                       <span style="display: inline-flex; align-items: center; gap: 5px; padding: 2px 9px; border-radius: 999px; font-size: 11px; font-weight: 600; background: #f8fafc; color: #64748b; border: 1px solid #e2e8f0;">
                         <span style="width: 6px; height: 6px; border-radius: 999px; background: #94a3b8; flex-shrink: 0;"></span>
                         Broadcast OA: ปิด
+                      </span>
+                    @endif
+                    @if($article->is_auto_ig_post)
+                      <span style="display: inline-flex; align-items: center; gap: 5px; padding: 2px 9px; border-radius: 999px; font-size: 11px; font-weight: 600; background: #fdf2f8; color: #be185d; border: 1px solid #fbcfe8;">
+                        <span style="width: 6px; height: 6px; border-radius: 999px; background: #db2777; flex-shrink: 0;"></span>
+                        IG: เปิด
+                      </span>
+                    @else
+                      <span style="display: inline-flex; align-items: center; gap: 5px; padding: 2px 9px; border-radius: 999px; font-size: 11px; font-weight: 600; background: #f8fafc; color: #64748b; border: 1px solid #e2e8f0;">
+                        <span style="width: 6px; height: 6px; border-radius: 999px; background: #94a3b8; flex-shrink: 0;"></span>
+                        IG: ปิด
                       </span>
                     @endif
                   @endif

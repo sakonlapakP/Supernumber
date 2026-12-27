@@ -502,11 +502,12 @@
       </div>
 
       @php
-        $initialArticleTab = ($errors->has('fb_post_message') || $errors->has('line_broadcast_message') || $errors->has('line_broadcast_bubbles') || $errors->has('line_broadcast_bubbles.*') || $errors->has('is_auto_post') || $errors->has('is_auto_line_broadcast') || request()->query('tab') === 'social')
+        $initialArticleTab = ($errors->has('fb_post_message') || $errors->has('line_broadcast_message') || $errors->has('line_broadcast_bubbles') || $errors->has('line_broadcast_bubbles.*') || $errors->has('ig_post_message') || $errors->has('is_auto_post') || $errors->has('is_auto_line_broadcast') || $errors->has('is_auto_ig_post') || request()->query('tab') === 'social')
             ? 'social'
             : 'content';
         $createTabAutoPost = (bool) old('is_auto_post', true);
         $createTabAutoLine = (bool) old('is_auto_line_broadcast', false);
+        $createTabAutoIg = (bool) old('is_auto_ig_post', false);
       @endphp
 
       <div class="article-content-tabs">
@@ -537,9 +538,10 @@
               <span class="article-tab-badges">
                 <span class="article-tab-badge article-tab-badge--fb" data-social-tab-badge="fb" style="{{ $createTabAutoPost ? '' : 'display:none;' }}">FB</span>
                 <span class="article-tab-badge article-tab-badge--line" data-social-tab-badge="line" style="{{ $createTabAutoLine ? '' : 'display:none;' }}">LINE OA</span>
+                <span class="article-tab-badge article-tab-badge--ig" data-social-tab-badge="ig" style="{{ $createTabAutoIg ? '' : 'display:none;' }}">IG</span>
               </span>
             </span>
-            <span class="article-tab-btn__sub">แคปชัน Facebook, LINE OA และตั้งค่าแชร์อัตโนมัติ</span>
+            <span class="article-tab-btn__sub">แคปชัน Facebook, LINE OA, Instagram และตั้งค่าแชร์อัตโนมัติ</span>
           </button>
         </div>
 

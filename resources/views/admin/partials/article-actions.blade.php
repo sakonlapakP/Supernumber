@@ -64,6 +64,16 @@
         </form>
       @endif
 
+      <form action="{{ route('admin.articles.share-ig', $article) }}" method="POST" style="margin:0;" data-confirm-channel="Instagram" data-confirm-title="{{ $article->title }}" data-confirm-warning="บทความนี้จะถูกโพสต์สาธารณะไปยังบัญชี Instagram Business ทันที{{ $article->isMultiCard() ? ' (รูปแบบ Carousel หลายรูป)' : '' }}" onsubmit="return handleShareConfirmSubmit(event, this)">
+        @csrf
+        <input type="hidden" name="manual_image_url" value="{{ $article->cover_image_square_path ?: ($article->cover_image_path ?: $article->cover_image_landscape_path) }}">
+        <input type="hidden" name="confirmation" value="">
+        <button type="submit" class="row-action-item row-action-item--ig">
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><rect x="3" y="3" width="18" height="18" rx="5" /><circle cx="12" cy="12" r="4" /><circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none" /></svg>
+          <span>{{ $article->ig_posted_at ? 'แชร์ Instagram อีกครั้ง' : 'แชร์ Instagram' }}</span>
+        </button>
+      </form>
+
       <form action="{{ route('admin.articles.share-line', $article) }}" method="POST" style="margin:0;" data-confirm-message="{{ $lineGroupConfirmMessage }}" onsubmit="return confirm(this.dataset.confirmMessage)">
         @csrf
         <input type="hidden" name="manual_image_url" value="{{ $article->cover_image_square_path ? \Illuminate\Support\Facades\Storage::disk('public')->url($article->cover_image_square_path) : ($article->cover_image_path ? \Illuminate\Support\Facades\Storage::disk('public')->url($article->cover_image_path) : '') }}">

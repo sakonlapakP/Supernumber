@@ -62,6 +62,11 @@ return [
         'page_access_token' => env('FB_PAGE_ACCESS_TOKEN'),
     ],
 
+    'instagram' => [
+        'business_account_id' => env('IG_BUSINESS_ACCOUNT_ID'),
+        'access_token' => env('IG_ACCESS_TOKEN'),
+    ],
+
     'gemini' => [
         'api_key' => env('GEMINI_API_KEY'),
         'model' => env('GEMINI_MODEL', 'gemini-2.5-flash'),
@@ -101,6 +106,10 @@ return [
         'line_template_regular_manual' => env('LOTTERY_MSG_LINE_REGULAR_MANUAL', "📝 บทความใหม่\n{title}\n\n{excerpt}\n\n{article_url}"),
         // ใช้สำหรับ Broadcast บทความไปยัง LINE OA (ถึงผู้ติดตามทั้งหมด) เมื่อบทความไม่ได้ระบุข้อความเฉพาะ
         'line_template_broadcast' => env('LOTTERY_MSG_LINE_BROADCAST', "บทความใหม่!\n{title}\n\nอ่านเพิ่มเติม: {article_url}"),
+        // ใช้สำหรับ Instagram share บทความหวย
+        'ig_template_lottery' => env('LOTTERY_MSG_IG_LOTTERY', "ตรวจสลากกินแบ่งรัฐบาล\nงวดประจำวันที่ {thai_draw_date}\n\nขอให้ทุกคนโชคดี ร่ำรวย รับทรัพย์กันทุกท่านครับ\n\nสนใจเปลี่ยนเบอร์เสริมด้านการเงิน\nTel : 0963232656, 0963232665\nLine : @supernumber\nwww.supernumber.co.th\n\n#ตรวจหวย #สลากกินแบ่งรัฐบาล #เบอร์มงคล #Supernumber"),
+        // ใช้สำหรับ Instagram share บทความทั่วไป
+        'ig_template_regular' => env('LOTTERY_MSG_IG_REGULAR', "{title}\n\n{excerpt}\n\nอ่านบทความเต็มและเลือกดูเบอร์มงคลได้ที่ www.supernumber.co.th\nLine : @supernumber\n\n#เบอร์มงคล #Supernumber #ดูดวงตัวเลข"),
     ],
 
 ];

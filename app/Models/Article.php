@@ -28,6 +28,8 @@ class Article extends Model
     public const LINE_BROADCAST_MAX_LENGTH = 500;
     public const LINE_BROADCAST_MAX_BUBBLES = 5;
 
+    public const IG_CAPTION_MAX_LENGTH = 2200;
+
     private static bool $allowLayoutTypeChange = false;
 
     protected $fillable = [
@@ -39,6 +41,7 @@ class Article extends Model
         'fb_post_type',
         'line_broadcast_message',
         'line_broadcast_bubbles',
+        'ig_post_message',
         'content',
         'card_sections',
         'cover_image_path',
@@ -54,9 +57,11 @@ class Article extends Model
         'is_pinned',
         'is_auto_post',
         'is_auto_line_broadcast',
+        'is_auto_ig_post',
         'is_line_broadcasted',
         'published_at',
         'notified_at',
+        'ig_posted_at',
         'content_updated_at',
         'view_count',
         'author_user_id',
@@ -69,6 +74,7 @@ class Article extends Model
             'is_pinned' => 'boolean',
             'is_auto_post' => 'boolean',
             'is_auto_line_broadcast' => 'boolean',
+            'is_auto_ig_post' => 'boolean',
             'is_line_broadcasted' => 'boolean',
             'image_guidelines' => 'array',
             'card_sections' => 'array',
@@ -76,6 +82,7 @@ class Article extends Model
             'line_broadcast_bubbles' => 'array',
             'published_at' => 'datetime',
             'notified_at' => 'datetime',
+            'ig_posted_at' => 'datetime',
             'content_updated_at' => 'datetime',
             'created_at' => 'datetime',
             'updated_at' => 'datetime',

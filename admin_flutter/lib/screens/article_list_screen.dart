@@ -135,6 +135,11 @@ class _ArticleListScreenState extends State<ArticleListScreen> {
               onTap: () => Navigator.pop(context, 'facebook'),
             ),
             ListTile(
+              leading: const Icon(Icons.camera_alt_outlined),
+              title: const Text('Instagram'),
+              onTap: () => Navigator.pop(context, 'instagram'),
+            ),
+            ListTile(
               leading: const Icon(Icons.chat_bubble_outline_rounded),
               title: const Text('LINE Broadcast'),
               subtitle: article.isLineBroadcasted
@@ -156,7 +161,11 @@ class _ArticleListScreenState extends State<ArticleListScreen> {
     final shared = await provider.shareArticle(article, platform);
     if (!mounted) return;
 
-    final label = platform == 'facebook' ? 'Facebook Page' : 'LINE Broadcast';
+    final label = switch (platform) {
+      'facebook' => 'Facebook Page',
+      'instagram' => 'Instagram',
+      _ => 'LINE Broadcast',
+    };
     if (shared) {
       await provider.fetchArticles(monthPlan: _selectedMonthPlan);
       if (!mounted) return;

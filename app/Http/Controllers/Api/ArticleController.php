@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\Article;
 use App\Services\FacebookPagePoster;
+use App\Services\InstagramPoster;
 use App\Services\LineNotifier;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -60,6 +61,8 @@ class ArticleController extends Controller
             'is_published' => 'boolean',
             'is_auto_post' => 'boolean',
             'is_auto_line_broadcast' => 'boolean',
+            'is_auto_ig_post' => 'boolean',
+            'ig_post_message' => 'nullable|string|max:' . Article::IG_CAPTION_MAX_LENGTH,
             'published_at' => 'nullable',
             'image_guidelines' => 'nullable|string', // รับเป็น JSON string จาก FormData
             'cover_landscape' => 'nullable|image|max:2048',
@@ -125,7 +128,7 @@ class ArticleController extends Controller
     public function share(Request $request, Article $article): JsonResponse
     {
         $validated = $request->validate([
-            'platform' => ['required', 'string', 'in:facebook,line'],
+            'platform' => ['required', 'string', 'in:facebook,instagram,line'],
         ]);
 
         if (! $article->is_published || ! $article->slug) {
@@ -146,6 +149,27 @@ class ArticleController extends Controller
 
             return response()->json([
                 'message' => 'แชร์ไปที่ Facebook Page ไม่สำเร็จ',
+                'error' => $result['error'] ?? 'Unknown Error',
+            ], 422);
+        }
+
+        if ($validated['platform'] === 'instagram') {
+            $result = app(InstagramPoster::class)->postArticle($article);
+
+            if ($result['success'] ?? false) {
+                if (Schema::hasColumn('articles', 'ig_posted_at') && $article->ig_posted_at === null) {
+                    $article->forceFill(['ig_posted_at' => now('Asia/Bangkok')])->save();
+                }
+
+                return response()->json([
+                    'message' => 'แชร์ไปที่ Instagram สำเร็จ',
+                    'id' => $result['id'] ?? null,
+                    'post_type' => $result['post_type'] ?? 'image',
+                ]);
+            }
+
+            return response()->json([
+                'message' => 'แชร์ไปที่ Instagram ไม่สำเร็จ',
                 'error' => $result['error'] ?? 'Unknown Error',
             ], 422);
         }
@@ -199,6 +223,8 @@ class ArticleController extends Controller
             'is_published' => 'boolean',
             'is_auto_post' => 'boolean',
             'is_auto_line_broadcast' => 'boolean',
+            'is_auto_ig_post' => 'boolean',
+            'ig_post_message' => 'nullable|string|max:' . Article::IG_CAPTION_MAX_LENGTH,
             'published_at' => 'nullable',
             'image_guidelines' => 'nullable|string',
             'cover_landscape' => 'nullable|image|max:2048',

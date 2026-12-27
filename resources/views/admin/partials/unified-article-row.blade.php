@@ -250,6 +250,12 @@
               Broadcast OA: ยังไม่ส่ง
             </span>
           @endif
+          @if($article->ig_posted_at)
+            <span style="display: inline-flex; align-items: center; gap: 5px; padding: 2px 9px; border-radius: 999px; font-size: 11px; font-weight: 600; background: #fdf2f8; color: #be185d; border: 1px solid #fbcfe8;" title="แชร์ไปที่ Instagram แล้วเมื่อ {{ $article->ig_posted_at->timezone('Asia/Bangkok')->format('d/m/Y H:i') }}">
+              <span style="width: 6px; height: 6px; border-radius: 999px; background: #db2777; flex-shrink: 0;"></span>
+              IG: แชร์แล้ว
+            </span>
+          @endif
         @else
           @if($article->is_auto_post)
             <span style="display: inline-flex; align-items: center; gap: 5px; padding: 2px 9px; border-radius: 999px; font-size: 11px; font-weight: 600; background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe;" title="เมื่อถึงเวลาจะเผยแพร่บนเว็บ โพสต์ Facebook Page และแจ้งเตือนเข้ากลุ่ม LINE Admin อัตโนมัติ">
@@ -271,6 +277,17 @@
             <span style="display: inline-flex; align-items: center; gap: 5px; padding: 2px 9px; border-radius: 999px; font-size: 11px; font-weight: 600; background: #f8fafc; color: #64748b; border: 1px solid #e2e8f0;" title="ปิดการส่ง Broadcast LINE OA อัตโนมัติ (ไม่ใช้โควตา Broadcast)">
               <span style="width: 6px; height: 6px; border-radius: 999px; background: #94a3b8; flex-shrink: 0;"></span>
               Broadcast OA: ปิด
+            </span>
+          @endif
+          @if($article->is_auto_ig_post)
+            <span style="display: inline-flex; align-items: center; gap: 5px; padding: 2px 9px; border-radius: 999px; font-size: 11px; font-weight: 600; background: #fdf2f8; color: #be185d; border: 1px solid #fbcfe8;" title="เมื่อถึงเวลาจะโพสต์ลงบัญชี Instagram Business อัตโนมัติ">
+              <span style="width: 6px; height: 6px; border-radius: 999px; background: #db2777; flex-shrink: 0;"></span>
+              IG: เปิด
+            </span>
+          @else
+            <span style="display: inline-flex; align-items: center; gap: 5px; padding: 2px 9px; border-radius: 999px; font-size: 11px; font-weight: 600; background: #f8fafc; color: #64748b; border: 1px solid #e2e8f0;" title="ปิดการโพสต์ Instagram อัตโนมัติ">
+              <span style="width: 6px; height: 6px; border-radius: 999px; background: #94a3b8; flex-shrink: 0;"></span>
+              IG: ปิด
             </span>
           @endif
         @endif

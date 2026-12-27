@@ -159,8 +159,43 @@
 
     </section>
 
+    <section class="admin-card admin-feature-card" style="margin-top: 18px;">
+      <div class="admin-page-head" style="margin-bottom: 18px;">
+        <div>
+          <h2 style="margin: 0; font-size: 1.1rem;">ตั้งค่า Instagram Graph API</h2>
+          <p class="admin-subtitle" style="margin-top: 6px;">สำหรับการแชร์บทความไปยังบัญชี Instagram Business (รองรับทั้งโพสต์รูปเดี่ยวและ Carousel หลายรูป)</p>
+        </div>
+      </div>
+
+      <div class="admin-field">
+        <label for="ig_business_account_id">IG_BUSINESS_ACCOUNT_ID</label>
+        <input
+          id="ig_business_account_id"
+          class="admin-input"
+          type="text"
+          name="ig_business_account_id"
+          value="{{ old('ig_business_account_id', $settings['IG_BUSINESS_ACCOUNT_ID'] ?? '') }}"
+          placeholder="เช่น 17841400000000000"
+        />
+        <p class="admin-muted" style="margin: 8px 0 0; font-size: 0.9rem;">ไอดีบัญชี Instagram Business ที่ผูกกับ Facebook Page</p>
+      </div>
+
+      <div class="admin-field">
+        <label for="ig_access_token">IG_ACCESS_TOKEN (ไม่บังคับ — หากเว้นว่างจะใช้ FB_PAGE_ACCESS_TOKEN แทน)</label>
+        <textarea
+          id="ig_access_token"
+          class="admin-input"
+          name="ig_access_token"
+          rows="4"
+          placeholder="เว้นว่างเพื่อใช้ FB_PAGE_ACCESS_TOKEN หรือใส่ Token แยกสำหรับ Instagram"
+        >{{ old('ig_access_token', $settings['IG_ACCESS_TOKEN'] ?? '') }}</textarea>
+        <p class="admin-muted" style="margin: 8px 0 0; font-size: 0.9rem;">Token ที่ใช้ต้องมีสิทธิ์ (Permissions): <code>instagram_basic</code>, <code>instagram_content_publish</code></p>
+      </div>
+
+    </section>
+
     <div style="margin-top: 24px;">
-      <button type="submit" class="admin-button" style="width: 100%; font-size: 1.1rem; padding: 12px;">บันทึกการตั้งค่าทั้งหมด (LINE & Facebook)</button>
+      <button type="submit" class="admin-button" style="width: 100%; font-size: 1.1rem; padding: 12px;">บันทึกการตั้งค่าทั้งหมด (LINE, Facebook &amp; Instagram)</button>
     </div>
   </form>
 

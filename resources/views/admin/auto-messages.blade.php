@@ -6,7 +6,7 @@
   <div class="admin-page-head">
     <div>
       <h1>ตั้งค่าข้อความอัตโนมัติ</h1>
-      <p class="admin-subtitle">จัดการข้อความ Template สำหรับหวย ทั้งบนเว็บไซต์, LINE และ Facebook</p>
+      <p class="admin-subtitle">จัดการข้อความ Template สำหรับหวยและบทความ ทั้งบนเว็บไซต์, LINE, Facebook และ Instagram</p>
     </div>
   </div>
 
@@ -119,6 +119,37 @@
           <strong>ตัวแปรที่ใช้ได้:</strong><br>
           <code>{title}</code> (หัวข้อบทความ), <code>{excerpt}</code> (สรุปย่อ — ระบบจะตัดให้อัตโนมัติไม่เกิน 140 ตัวอักษรเพื่อไม่ให้ยาวเกินบนแชท LINE), <code>{article_url}</code> (ลิงก์บทความ)<br>
           หากบทความมีการกรอกช่อง "ข้อความ Broadcast LINE OA" เฉพาะบทความไว้ ระบบจะใช้ข้อความของบทความนั้นแทน Template นี้
+        </div>
+      </div>
+
+      <div class="admin-field" style="margin-bottom: 24px;">
+        <label for="lottery_msg_ig_lottery">แคปชันโพสต์ Instagram (บทความหวย)</label>
+        <textarea
+          id="lottery_msg_ig_lottery"
+          class="admin-input"
+          name="lottery_msg_ig_lottery"
+          rows="6"
+          placeholder="ใส่ Template แคปชัน Instagram สำหรับบทความหวย"
+        >{{ old('lottery_msg_ig_lottery', $settings['LOTTERY_MSG_IG_LOTTERY'] ?? '') }}</textarea>
+        <div class="admin-muted" style="margin: 8px 0 0; font-size: 0.85rem; line-height: 1.5;">
+          <strong>ตัวแปรที่ใช้ได้:</strong><br>
+          <code>{thai_draw_date}</code> (วันที่งวดแบบไทย), <code>{article_url}</code> (ลิงก์บทความ) — สูงสุด 2,200 ตัวอักษรตามข้อกำหนด Instagram
+        </div>
+      </div>
+
+      <div class="admin-field" style="margin-bottom: 24px;">
+        <label for="lottery_msg_ig_regular">แคปชันโพสต์ Instagram (บทความทั่วไป)</label>
+        <textarea
+          id="lottery_msg_ig_regular"
+          class="admin-input"
+          name="lottery_msg_ig_regular"
+          rows="5"
+          placeholder="ใส่ Template แคปชัน Instagram สำหรับบทความทั่วไป"
+        >{{ old('lottery_msg_ig_regular', $settings['LOTTERY_MSG_IG_REGULAR'] ?? '') }}</textarea>
+        <div class="admin-muted" style="margin: 8px 0 0; font-size: 0.85rem; line-height: 1.5;">
+          <strong>ตัวแปรที่ใช้ได้:</strong><br>
+          <code>{title}</code> (หัวข้อบทความ), <code>{excerpt}</code> (สรุปเนื้อหา), <code>{article_url}</code> (ลิงก์บทความ)<br>
+          หากบทความมีการกรอกช่อง "แคปชันโพสต์ Instagram" เฉพาะบทความไว้ ระบบจะใช้ข้อความของบทความนั้นแทน Template นี้
         </div>
       </div>
 
