@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Services\FacebookPagePoster;
 use App\Services\LineLotteryImageService;
 use App\Services\LineLotteryNotifier;
+use App\Services\LineNotifier;
 use Illuminate\Console\Command;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Http;
@@ -64,7 +65,15 @@ class FetchLatestLotteryCommand extends Command
         $this->info('Fetching latest lottery results...');
 
         try {
-            $response = Http::retry(3, 2000)->timeout(12)->post(self::API_URL);
+            // Bust GLO's 30-minute edge cache (max-age=1800) so newly published draws are fetched immediately.
+            $apiUrl = self::API_URL . '?_t=' . $now->timestamp;
+            $response = Http::retry(3, 2000)
+                ->timeout(12)
+                ->withHeaders([
+                    'Cache-Control' => 'no-cache',
+                    'Pragma' => 'no-cache',
+                ])
+                ->post($apiUrl);
             $payload = $response->json();
 
             [$sourceDateText, $sourceDate] = $this->extractDrawDate($payload);
@@ -84,8 +93,8 @@ class FetchLatestLotteryCommand extends Command
 
             if ($sourceDate === null || $sourceDate->toDateString() !== $targetDate->toDateString()) {
                 if (!$this->option('force')) {
-                    // Handle Retry Day End Case (2nd or 17th at or after 16:20)
-                    if ($this->isRetryDay($now) && $now->format('H:i') >= '16:20') {
+                    // Handle Retry Day End Case (2nd, 17th, or Dec 31 at or after 18:00)
+                    if ($this->isRetryDay($now) && $now->format('H:i') >= '18:00') {
                         $result->save(); // Ensure it exists in DB for logging
                         $this->handleRetryDayEnd($result, $targetDate, $now);
                     }
@@ -175,6 +184,7 @@ class FetchLatestLotteryCommand extends Command
                 }
 
                 $this->autoPostLotteryToFacebook($article);
+                $this->autoBroadcastLotteryToLine($article);
             } elseif ($wasAlreadyComplete) {
                 $this->line("LINE: ไม่ได้ส่งแจ้งเตือน — งวด {$targetDate->toDateString()} เคยบันทึกผลครบและแจ้งเตือนไปแล้ว (ระบบป้องกันส่งซ้ำ)");
             } else {
@@ -206,12 +216,13 @@ class FetchLatestLotteryCommand extends Command
     private function isInScheduleWindow(Carbon $now): bool
     {
         $windowStart = $now->copy()->setTime(15, 45);
-        // Retry days (2nd/17th/Dec 31) get a grace period past 16:20 so the final
-        // "no data" alert still fires when the cron tick lands at 16:21-16:30
-        // instead of exactly 16:20.
+        // Normal draw days poll through 18:00 because GLO API frequently updates late
+        // (especially on holiday-shifted draws). Retry days (2nd/17th/Dec 31) get a
+        // grace period past 18:00 so the final "no data" alert still fires when the
+        // cron tick lands at 18:01-18:10 instead of exactly 18:00.
         $windowEnd = $this->isRetryDay($now)
-            ? $now->copy()->setTime(16, 30)
-            : $now->copy()->setTime(16, 20);
+            ? $now->copy()->setTime(18, 10)
+            : $now->copy()->setTime(18, 0);
         return $now->between($windowStart, $windowEnd);
     }
 
@@ -400,6 +411,42 @@ class FetchLatestLotteryCommand extends Command
         } catch (\Throwable $e) {
             Log::error("FetchLatestLotteryCommand: Auto Facebook post exception for article [{$article->id}]: " . $e->getMessage());
             $this->warn("Facebook: โพสต์อัตโนมัติไม่สำเร็จ — {$e->getMessage()}");
+        }
+    }
+
+    private function autoBroadcastLotteryToLine(?Article $article): void
+    {
+        if (! config('services.lottery.auto_line_broadcast', true)) {
+            $this->line('LINE Broadcast: ข้ามการ Broadcast อัตโนมัติ (LOTTERY_AUTO_LINE_BROADCAST=false)');
+            return;
+        }
+
+        if ($article === null) {
+            return;
+        }
+
+        $hasBroadcastColumn = Schema::hasColumn('articles', 'is_line_broadcasted');
+        if ($hasBroadcastColumn && (bool) $article->is_line_broadcasted) {
+            $this->line('LINE Broadcast: ข้ามการ Broadcast ซ้ำ (บทความนี้เคย Broadcast ไปแล้ว)');
+            return;
+        }
+
+        try {
+            $broadcastResult = app(LineNotifier::class)->broadcastArticle($article);
+
+            if (($broadcastResult['success'] ?? false) === true) {
+                if ($hasBroadcastColumn) {
+                    $article->forceFill(['is_line_broadcasted' => true])->save();
+                }
+                $this->info('LINE Broadcast: ส่งผลหวยไปยังผู้ติดตาม LINE OA อัตโนมัติสำเร็จ');
+            } else {
+                $error = (string) ($broadcastResult['error'] ?? 'ไม่ทราบสาเหตุ');
+                Log::warning("FetchLatestLotteryCommand: Auto LINE broadcast failed for article [{$article->id}]: {$error}");
+                $this->warn("LINE Broadcast: ส่งอัตโนมัติไม่สำเร็จ — {$error}");
+            }
+        } catch (\Throwable $e) {
+            Log::error("FetchLatestLotteryCommand: Auto LINE broadcast exception for article [{$article->id}]: " . $e->getMessage());
+            $this->warn("LINE Broadcast: ส่งอัตโนมัติไม่สำเร็จ — {$e->getMessage()}");
         }
     }
 

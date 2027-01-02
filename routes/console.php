@@ -12,7 +12,7 @@ Artisan::command('inspire', function () {
 // shared-hosting web cron (/cron/schedule-run & /cron/publish) never depends on
 // proc_open() or PHP_BINARY pointing to CLI php instead of php-fpm/lsphp.
 
-// Window extends to 16:30 for the retry-day grace period; the command itself
+// Window extends to 18:10 for the retry-day grace period; the command itself
 // re-checks the window per day type and skips runs it doesn't need.
 Schedule::call(function (): void {
     Artisan::call('lottery:fetch-latest');
@@ -25,7 +25,7 @@ Schedule::call(function (): void {
 
         return $now->between(
             $now->copy()->setTime(15, 45, 0),
-            $now->copy()->setTime(16, 30, 59)
+            $now->copy()->setTime(18, 10, 59)
         );
     })
     ->withoutOverlapping();

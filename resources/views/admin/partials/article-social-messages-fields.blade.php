@@ -68,7 +68,7 @@
   $fbRawTemplate = (string) config('services.lottery.fb_template_regular', "{title}\n\n{excerpt}\n\n{article_url}");
   $igRawTemplate = (string) config('services.lottery.ig_template_regular', "{title}\n\n{excerpt}\n\nอ่านบทความเต็มและเลือกดูเบอร์มงคลได้ที่ www.supernumber.co.th\nLine : @supernumber\n\n#เบอร์มงคล #Supernumber #ดูดวงตัวเลข");
   $lineRawTemplate = trim((string) config('services.lottery.line_template_broadcast', ''))
-      ?: "บทความใหม่!\n{title}\n\nอ่านเพิ่มเติม: {article_url}";
+      ?: "{title}\n\nอ่านเพิ่มเติม: {article_url}";
   $articleBaseUrl = rtrim((string) config('app.url', url('/')), '/') . '/articles/';
   $storageBaseUrl = rtrim(asset('storage'), '/') . '/';
   $coverSquarePath = (string) (old('sq_path') ?: ($socialArticle?->cover_image_square_path ?? ''));

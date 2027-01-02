@@ -548,6 +548,31 @@ class ArticleSocialMessagesTest extends TestCase
         Http::assertNotSent(fn ($request) => str_contains($request->url(), '12345/feed'));
     }
 
+    public function test_default_line_broadcast_template_omits_new_article_prefix(): void
+    {
+        $article = Article::create([
+            'title' => 'สุขสันต์วันคริสต์มาส กับเบอร์ดี เลิกคิดมาก',
+            'slug' => 'christmas-stop-overthinking-test',
+            'excerpt' => 'คำเกริ่นบทความ',
+            'line_broadcast_message' => null,
+            'content' => '<p>เนื้อหา</p>',
+        ]);
+
+        $articleUrl = route('articles.show', $article->slug);
+        $expected = "สุขสันต์วันคริสต์มาส กับเบอร์ดี เลิกคิดมาก\n\nอ่านเพิ่มเติม: {$articleUrl}";
+
+        // Default config template
+        $fromConfig = app(LineNotifier::class)->buildArticleBroadcastText($article);
+        $this->assertSame($expected, $fromConfig);
+        $this->assertStringNotContainsString('บทความใหม่', $fromConfig);
+
+        // Fallback when config is empty
+        config()->set('services.lottery.line_template_broadcast', '');
+        $fromFallback = app(LineNotifier::class)->buildDefaultArticleBroadcastText($article);
+        $this->assertSame($expected, $fromFallback);
+        $this->assertStringNotContainsString('บทความใหม่', $fromFallback);
+    }
+
     private function createManager(): User
     {
         return User::factory()->create([

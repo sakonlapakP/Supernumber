@@ -11,7 +11,7 @@ use Tests\TestCase;
 
 /**
  * Covers the retry-day (2nd/17th) "no lottery data" alert: it must fire even
- * when the cron tick lands after 16:20 (grace window) and must never be sent
+ * when the cron tick lands after 18:00 (grace window) and must never be sent
  * twice for the same draw.
  */
 class LotteryRetryDayAlertTest extends TestCase
@@ -28,14 +28,14 @@ class LotteryRetryDayAlertTest extends TestCase
         config()->set('services.line.retry_sleep_ms', 0);
 
         Http::fake([
-            'https://www.glo.or.th/api/lottery/getLatestLottery' => Http::response([], 200),
+            'https://www.glo.or.th/api/lottery/getLatestLottery*' => Http::response([], 200),
             'https://api.line.me/v2/bot/message/push' => Http::response([], 200),
         ]);
     }
 
-    public function test_it_sends_the_unavailable_alert_when_cron_lands_after_1620_on_a_retry_day(): void
+    public function test_it_sends_the_unavailable_alert_when_cron_lands_after_1800_on_a_retry_day(): void
     {
-        Carbon::setTestNow(Carbon::create(2026, 4, 17, 16, 25, 0, 'Asia/Bangkok'));
+        Carbon::setTestNow(Carbon::create(2026, 4, 17, 18, 5, 0, 'Asia/Bangkok'));
 
         $this->artisan('lottery:fetch-latest')->assertExitCode(0);
 
@@ -47,10 +47,10 @@ class LotteryRetryDayAlertTest extends TestCase
 
     public function test_it_does_not_send_the_unavailable_alert_twice_for_the_same_draw(): void
     {
-        Carbon::setTestNow(Carbon::create(2026, 4, 17, 16, 21, 0, 'Asia/Bangkok'));
+        Carbon::setTestNow(Carbon::create(2026, 4, 17, 18, 1, 0, 'Asia/Bangkok'));
         $this->artisan('lottery:fetch-latest')->assertExitCode(0);
 
-        Carbon::setTestNow(Carbon::create(2026, 4, 17, 16, 26, 0, 'Asia/Bangkok'));
+        Carbon::setTestNow(Carbon::create(2026, 4, 17, 18, 6, 0, 'Asia/Bangkok'));
         $this->artisan('lottery:fetch-latest')->assertExitCode(0);
 
         $this->assertSame(1, LineNotificationLog::query()
@@ -58,9 +58,9 @@ class LotteryRetryDayAlertTest extends TestCase
             ->count());
     }
 
-    public function test_it_does_not_alert_before_1620_on_a_retry_day(): void
+    public function test_it_does_not_alert_before_1800_on_a_retry_day(): void
     {
-        Carbon::setTestNow(Carbon::create(2026, 4, 17, 16, 10, 0, 'Asia/Bangkok'));
+        Carbon::setTestNow(Carbon::create(2026, 4, 17, 17, 50, 0, 'Asia/Bangkok'));
 
         $this->artisan('lottery:fetch-latest')->assertExitCode(0);
 
@@ -71,8 +71,8 @@ class LotteryRetryDayAlertTest extends TestCase
 
     public function test_the_grace_window_does_not_extend_polling_on_normal_draw_days(): void
     {
-        // Day 1 (not a retry day) at 16:25 must stay outside the window.
-        Carbon::setTestNow(Carbon::create(2026, 4, 1, 16, 25, 0, 'Asia/Bangkok'));
+        // Day 1 (not a retry day) at 18:05 must stay outside the window.
+        Carbon::setTestNow(Carbon::create(2026, 4, 1, 18, 5, 0, 'Asia/Bangkok'));
 
         $this->artisan('lottery:fetch-latest')->assertExitCode(0);
 

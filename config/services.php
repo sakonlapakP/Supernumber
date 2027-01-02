@@ -93,6 +93,7 @@ return [
 
     'lottery' => [
         'auto_post_facebook' => (bool) env('LOTTERY_AUTO_POST_FACEBOOK', true),
+        'auto_line_broadcast' => (bool) env('LOTTERY_AUTO_LINE_BROADCAST', true),
         'article_footer' => env('LOTTERY_MSG_FOOTER', 'อัปเดตล่าสุด {updated_at} น. ข้อความนี้จัดทำขึ้นโดยอัตโนมัติหากข้อมูลผลรางวัลมีการระบุผิดพลาดขอน้อมรับและขออภัยในความไม่สะดวก'),
         // ใช้สำหรับ auto notification เมื่อผลหวยออก (ส่งผลรางวัลครบ)
         'line_template' => env('LOTTERY_MSG_LINE', "ผลหวยออกแล้ว\nงวดวันที่: {draw_date}\nรางวัลที่ 1: {first_prize}\nเลขหน้า 3 ตัว: {front_three}\nเลขท้าย 3 ตัว: {back_three}\nเลขท้าย 2 ตัว: {last_two}\nข้างเคียงรางวัลที่ 1: {near_first}"),
@@ -105,7 +106,7 @@ return [
         // ใช้สำหรับ LINE share บทความทั่วไป (manual) — แค่ชื่อ + excerpt + URL ไม่มีรูป
         'line_template_regular_manual' => env('LOTTERY_MSG_LINE_REGULAR_MANUAL', "📝 บทความใหม่\n{title}\n\n{excerpt}\n\n{article_url}"),
         // ใช้สำหรับ Broadcast บทความไปยัง LINE OA (ถึงผู้ติดตามทั้งหมด) เมื่อบทความไม่ได้ระบุข้อความเฉพาะ
-        'line_template_broadcast' => env('LOTTERY_MSG_LINE_BROADCAST', "บทความใหม่!\n{title}\n\nอ่านเพิ่มเติม: {article_url}"),
+        'line_template_broadcast' => env('LOTTERY_MSG_LINE_BROADCAST', "{title}\n\nอ่านเพิ่มเติม: {article_url}"),
         // ใช้สำหรับ Instagram share บทความหวย
         'ig_template_lottery' => env('LOTTERY_MSG_IG_LOTTERY', "ตรวจสลากกินแบ่งรัฐบาล\nงวดประจำวันที่ {thai_draw_date}\n\nขอให้ทุกคนโชคดี ร่ำรวย รับทรัพย์กันทุกท่านครับ\n\nสนใจเปลี่ยนเบอร์เสริมด้านการเงิน\nTel : 0963232656, 0963232665\nLine : @supernumber\nwww.supernumber.co.th\n\n#ตรวจหวย #สลากกินแบ่งรัฐบาล #เบอร์มงคล #Supernumber"),
         // ใช้สำหรับ Instagram share บทความทั่วไป

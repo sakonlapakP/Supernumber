@@ -61,6 +61,9 @@ class LotterySystemBugFixesTest extends TestCase
         $this->mock(LineLotteryNotifier::class, function ($mock) {
             $mock->shouldIgnoreMissing();
         });
+        $this->mock(\App\Services\LineNotifier::class, function ($mock) {
+            $mock->shouldIgnoreMissing();
+        });
 
         // Seed Dec 16 draw + article first
         LotteryResult::create([
@@ -80,7 +83,7 @@ class LotterySystemBugFixesTest extends TestCase
         // Now test Dec 30 scheduled run (NO --force!)
         Carbon::setTestNow(Carbon::create(2026, 12, 30, 16, 0, 0, 'Asia/Bangkok'));
         Http::fake([
-            'https://www.glo.or.th/api/lottery/getLatestLottery' => Http::response($this->completePayload('30/12/2569'), 200),
+            'https://www.glo.or.th/api/lottery/getLatestLottery*' => Http::response($this->completePayload('30/12/2569'), 200),
         ]);
 
         $this->artisan('lottery:fetch-latest')->assertExitCode(0);
@@ -479,9 +482,12 @@ class LotterySystemBugFixesTest extends TestCase
         $this->mock(LineLotteryNotifier::class, function ($mock) {
             $mock->shouldIgnoreMissing();
         });
+        $this->mock(\App\Services\LineNotifier::class, function ($mock) {
+            $mock->shouldIgnoreMissing();
+        });
 
         Http::fake([
-            'https://www.glo.or.th/api/lottery/getLatestLottery' => Http::response($this->completePayload('01/05/2569'), 200),
+            'https://www.glo.or.th/api/lottery/getLatestLottery*' => Http::response($this->completePayload('01/05/2569'), 200),
         ]);
 
         $result = LotteryResult::create([

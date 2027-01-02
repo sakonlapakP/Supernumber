@@ -188,7 +188,7 @@ class ArticleController extends Controller
 
         $messages[] = [
             'type' => 'text',
-            'text' => "บทความใหม่\n{$article->title}\n\nอ่านเพิ่มเติม: " . route('articles.show', $article->slug),
+            'text' => app(LineNotifier::class)->buildArticleBroadcastText($article),
         ];
 
         $log = app(LineNotifier::class)->queueBroadcastMessages(

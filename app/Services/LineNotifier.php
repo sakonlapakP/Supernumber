@@ -334,7 +334,7 @@ class LineNotifier
 
         $template = trim((string) config('services.lottery.line_template_broadcast', ''));
         if ($template === '') {
-            $template = "บทความใหม่!\n{title}\n\nอ่านเพิ่มเติม: {article_url}";
+            $template = "{title}\n\nอ่านเพิ่มเติม: {article_url}";
         }
 
         $rendered = str_replace(

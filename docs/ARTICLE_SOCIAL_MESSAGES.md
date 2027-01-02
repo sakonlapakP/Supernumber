@@ -39,6 +39,7 @@
 ตั้งค่าได้ที่หน้า Admin เมนู **ตั้งค่าข้อความอัตโนมัติ** (`/admin/auto-messages`):
 - **Facebook (บทความทั่วไป):** `LOTTERY_MSG_FB_REGULAR` (`config('services.lottery.fb_template_regular')`)
 - **LINE OA Broadcast:** `LOTTERY_MSG_LINE_BROADCAST` (`config('services.lottery.line_template_broadcast')`)
+  - ค่าเริ่มต้น: `{title}\n\nอ่านเพิ่มเติม: {article_url}` (ขึ้นต้นด้วยชื่อบทความโดยตรง ไม่มีคำนำหน้า `บทความใหม่!`)
   - ตัวแปรที่ใช้ได้: `{title}`, `{excerpt}`, `{article_url}`
   - ตัวแปร `{excerpt}` จะถูกตัดอัตโนมัติไม่เกิน 140 ตัวอักษรเพื่อไม่ให้ข้อความยาวเกินหน้าจอมือถือ
 

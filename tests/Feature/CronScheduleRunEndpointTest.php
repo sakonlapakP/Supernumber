@@ -33,7 +33,7 @@ class CronScheduleRunEndpointTest extends TestCase
         config()->set('services.line.retry_sleep_ms', 0);
 
         Http::fake([
-            'https://www.glo.or.th/api/lottery/getLatestLottery' => Http::response([
+            'https://www.glo.or.th/api/lottery/getLatestLottery*' => Http::response([
                 'statusCode' => 200,
                 'status' => true,
                 'response' => [
@@ -47,6 +47,7 @@ class CronScheduleRunEndpointTest extends TestCase
                 ],
             ], 200),
             'https://api.line.me/v2/bot/message/push' => Http::response([], 200),
+            'https://api.line.me/v2/bot/message/broadcast' => Http::response([], 200),
         ]);
     }
 
@@ -80,8 +81,8 @@ class CronScheduleRunEndpointTest extends TestCase
         config(['app.cron_secret' => 'top-secret']);
         $this->fakeCompleteGloAndLine('2026-12-01');
 
-        // Retry day at 15:45 Bangkok time — due for lottery:fetch-latest (everyFiveMinutes between 15:45-16:30)
-        Carbon::setTestNow(Carbon::create(2026, 12, 2, 15, 45, 0, 'Asia/Bangkok'));
+        // Retry day at 17:30 Bangkok time — due for lottery:fetch-latest (everyFiveMinutes between 15:45-18:10)
+        Carbon::setTestNow(Carbon::create(2026, 12, 2, 17, 30, 0, 'Asia/Bangkok'));
 
         $this->get('/cron/schedule-run/top-secret')
             ->assertOk()
@@ -94,10 +95,16 @@ class CronScheduleRunEndpointTest extends TestCase
         $this->assertDatabaseHas('articles', [
             'slug' => 'thai-goverment-lottery-202612first',
             'is_published' => true,
+            'is_line_broadcasted' => true,
         ]);
         $this->assertDatabaseHas('line_notification_logs', [
             'event_type' => 'lottery_completed',
             'destination_id' => 'group-default',
+            'status' => LineNotificationLog::STATUS_SENT,
+        ]);
+        $this->assertDatabaseHas('line_notification_logs', [
+            'event_type' => 'article_broadcast',
+            'destination_id' => 'broadcast',
             'status' => LineNotificationLog::STATUS_SENT,
         ]);
         $this->assertDatabaseMissing('line_notification_logs', [

@@ -68,6 +68,7 @@ When `FetchLatestLotteryCommand` sees a draw become complete for the first time 
 1. Stamps `{slug}.png` from `{slug}_result_blank.png` (or falls back to full GD/SVG if no pre-generated template exists).
 2. Sends the LINE group notification (`LineLotteryNotifier::sendCompleted($result)`).
 3. If `LOTTERY_AUTO_POST_FACEBOOK=true` (default `true` in `config/services.php`), `$article->notified_at === null`, and the article has a raster PNG/JPG cover, automatically posts to Facebook Page via `FacebookPagePoster::postArticle($article)` and sets `articles.notified_at` to prevent duplicate posts.
+4. If `LOTTERY_AUTO_LINE_BROADCAST=true` (default `true` in `config/services.php`) and `$article->is_line_broadcasted === false`, automatically broadcasts the 1:1 PNG result image + article link to all LINE OA followers via `LineNotifier::broadcastArticle($article)` and sets `articles.is_line_broadcasted = true` on success to prevent duplicate broadcasts.
 
 ---
 
@@ -208,8 +209,8 @@ $landscapeSvg = $service->generateLandscapeSvg($lotteryResult);
 
 ### Trigger
 
-`FetchLatestLotteryCommand` (`lottery:fetch-latest`) รันผ่าน Laravel scheduler ทุก 5 นาที ช่วง 15:45–16:20 น. (Asia/Bangkok) ในวันหวยออก (วันที่ 1, 16 และงวดส่งท้ายปี 30 ธ.ค.)
-วัน retry (วันที่ 2, 17 และ 31 ธ.ค.) มี grace window ถึง 16:30 เพื่อให้แจ้งเตือน "ยังไม่พบข้อมูล" ทำงานแม้ cron คลาดจาก 16:20 (ส่งครั้งเดียวต่องวด — dedupe ผ่าน `line_notification_logs`)
+`FetchLatestLotteryCommand` (`lottery:fetch-latest`) รันผ่าน Laravel scheduler ทุก 5 นาที ช่วง **15:45–18:00 น.** (Asia/Bangkok) ในวันหวยออก (วันที่ 1, 16 และงวดส่งท้ายปี 30 ธ.ค.) และส่ง query string กันแคช (`?_t=...`) + header `Cache-Control: no-cache` เพื่อเลี่ยง Edge Cache 30 นาทีของ GLO API
+วัน retry (วันที่ 2, 17 และ 31 ธ.ค.) มี grace window ถึง **18:10 น.** เพื่อให้แจ้งเตือน "ยังไม่พบข้อมูล" ทำงานแม้ cron คลาดจาก 18:00 (ส่งครั้งเดียวต่องวด — dedupe ผ่าน `line_notification_logs`)
 
 รูปแบบ slug ของบทความหวย:
 - งวดต้นเดือน (วันที่ 1–15): `thai-goverment-lottery-{YYYYMM}first`

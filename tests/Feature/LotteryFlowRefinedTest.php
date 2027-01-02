@@ -29,6 +29,10 @@ class LotteryFlowRefinedTest extends TestCase
         $this->mock(\App\Services\FacebookPagePoster::class, function (MockInterface $mock) {
             $mock->shouldIgnoreMissing();
         });
+
+        $this->mock(\App\Services\LineNotifier::class, function (MockInterface $mock) {
+            $mock->shouldIgnoreMissing();
+        });
     }
 
     /**
@@ -48,7 +52,7 @@ class LotteryFlowRefinedTest extends TestCase
 
         // Mock API with Partial Data (is_complete: false)
         Http::fake([
-            'https://www.glo.or.th/api/lottery/getLatestLottery' => Http::response([
+            'https://www.glo.or.th/api/lottery/getLatestLottery*' => Http::response([
                 'response' => [
                     'date' => '01/05/2569',
                     'data' => [
@@ -96,7 +100,7 @@ class LotteryFlowRefinedTest extends TestCase
 
         // Mock API with Complete Data (is_complete: true)
         Http::fake([
-            'https://www.glo.or.th/api/lottery/getLatestLottery' => Http::response([
+            'https://www.glo.or.th/api/lottery/getLatestLottery*' => Http::response([
                 'response' => [
                     'date' => '01/05/2569',
                     'data' => [
@@ -147,7 +151,7 @@ class LotteryFlowRefinedTest extends TestCase
 
         // Mock API with Complete Data
         Http::fake([
-            'https://www.glo.or.th/api/lottery/getLatestLottery' => Http::response([
+            'https://www.glo.or.th/api/lottery/getLatestLottery*' => Http::response([
                 'response' => [
                     'date' => '01/05/2569',
                     'data' => [
@@ -186,7 +190,7 @@ class LotteryFlowRefinedTest extends TestCase
         ];
 
         // Run 1st time
-        Http::fake(['https://www.glo.or.th/api/lottery/getLatestLottery' => Http::response($payload, 200)]);
+        Http::fake(['https://www.glo.or.th/api/lottery/getLatestLottery*' => Http::response($payload, 200)]);
         $this->artisan('lottery:fetch-latest', ['--force' => true])->assertExitCode(0);
         
         $files1 = Storage::disk('public')->allFiles('articles/2026/thai-goverment-lottery-202605first');
@@ -195,7 +199,7 @@ class LotteryFlowRefinedTest extends TestCase
 
         // Run 2nd time (simulating a later time)
         Carbon::setTestNow(Carbon::now()->addMinutes(10));
-        Http::fake(['https://www.glo.or.th/api/lottery/getLatestLottery' => Http::response($payload, 200)]);
+        Http::fake(['https://www.glo.or.th/api/lottery/getLatestLottery*' => Http::response($payload, 200)]);
         $this->artisan('lottery:fetch-latest', ['--force' => true])->assertExitCode(0);
 
         $files2 = Storage::disk('public')->allFiles('articles/2026/thai-goverment-lottery-202605first');
@@ -223,7 +227,7 @@ class LotteryFlowRefinedTest extends TestCase
 
         // 2. Mock API as Complete (must have at least 6 prize entries for isCompletePayload to return true)
         Http::fake([
-            'https://www.glo.or.th/api/lottery/getLatestLottery' => Http::response([
+            'https://www.glo.or.th/api/lottery/getLatestLottery*' => Http::response([
                 'response' => [
                     'date' => '01/05/2569',
                     'data' => [
@@ -272,6 +276,12 @@ class LotteryFlowRefinedTest extends TestCase
                 ->andReturn(['success' => true, 'id' => 'fb_lottery_auto_123']);
         });
 
+        $this->mock(\App\Services\LineNotifier::class, function (MockInterface $mock) {
+            $mock->shouldReceive('broadcastArticle')
+                ->once()
+                ->andReturn(['success' => true, 'log' => null, 'error' => null]);
+        });
+
         $payload = [
             'response' => [
                 'date' => '17/12/2569',
@@ -285,7 +295,7 @@ class LotteryFlowRefinedTest extends TestCase
         ];
 
         Http::fake([
-            'https://www.glo.or.th/api/lottery/getLatestLottery' => Http::response($payload, 200),
+            'https://www.glo.or.th/api/lottery/getLatestLottery*' => Http::response($payload, 200),
         ]);
 
         // 1st run: stamps numbers onto blank PNG, uses _cover.png + {slug}.png, sends LINE & posts Facebook once
@@ -297,14 +307,52 @@ class LotteryFlowRefinedTest extends TestCase
         $this->assertSame("{$dir}/{$slug}.png", $article->cover_image_square_path);
         $this->assertSame("{$dir}/{$slug}.png", $article->cover_image_path);
         $this->assertNotNull($article->notified_at);
+        $this->assertTrue((bool) $article->is_line_broadcasted);
 
         Storage::disk('public')->assertExists("{$dir}/{$slug}.png");
         $stampedBytes = Storage::disk('public')->get("{$dir}/{$slug}.png");
         $this->assertNotSame($blankPngBytes, $stampedBytes);
 
-        // 2nd run with --force: already complete & notified_at set -> neither LINE nor Facebook called again
+        // 2nd run with --force: already complete, notified_at & is_line_broadcasted set -> none called again
         $this->artisan('lottery:fetch-latest', ['--force' => true])
             ->assertExitCode(0);
+    }
+
+    public function test_auto_line_broadcast_respects_config_toggle(): void
+    {
+        Carbon::setTestNow(Carbon::create(2026, 12, 17, 16, 0, 0, 'Asia/Bangkok'));
+        config()->set('services.lottery.auto_post_facebook', false);
+        config()->set('services.lottery.auto_line_broadcast', false);
+
+        $slug = 'thai-goverment-lottery-202612second';
+
+        $this->mock(LineLotteryNotifier::class, function (MockInterface $mock) {
+            $mock->shouldReceive('sendCompleted')->once()->andReturn(null);
+        });
+
+        $this->mock(\App\Services\LineNotifier::class, function (MockInterface $mock) {
+            $mock->shouldNotReceive('broadcastArticle');
+        });
+
+        Http::fake([
+            'https://www.glo.or.th/api/lottery/getLatestLottery*' => Http::response([
+                'response' => [
+                    'date' => '17/12/2569',
+                    'data' => [
+                        'first' => ['number' => ['536077']],
+                        'last3f' => ['number' => ['267', '318']],
+                        'last3b' => ['number' => ['065', '153']],
+                        'last2' => ['number' => ['43']],
+                    ],
+                ],
+            ], 200),
+        ]);
+
+        $this->artisan('lottery:fetch-latest', ['--force' => true])
+            ->assertExitCode(0);
+
+        $article = Article::where('slug', $slug)->firstOrFail();
+        $this->assertFalse((bool) $article->is_line_broadcasted);
     }
 
     public function test_auto_facebook_post_respects_config_toggle(): void
@@ -332,7 +380,7 @@ class LotteryFlowRefinedTest extends TestCase
         });
 
         Http::fake([
-            'https://www.glo.or.th/api/lottery/getLatestLottery' => Http::response([
+            'https://www.glo.or.th/api/lottery/getLatestLottery*' => Http::response([
                 'response' => [
                     'date' => '17/12/2569',
                     'data' => [

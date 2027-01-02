@@ -286,11 +286,12 @@ class LineNotificationTest extends TestCase
         config()->set('app.url', 'https://supernumber.example');
 
         Http::fake([
-            'https://www.glo.or.th/api/lottery/getLatestLottery' => Http::response([
+            'https://www.glo.or.th/api/lottery/getLatestLottery*' => Http::response([
                 'date' => '01/04/2026',
                 'data' => $this->completeLotteryPayload(),
             ], 200),
             'https://api.line.me/v2/bot/message/push' => Http::response([], 200),
+            'https://api.line.me/v2/bot/message/broadcast' => Http::response([], 200),
         ]);
 
         \Carbon\Carbon::setTestNow(\Carbon\Carbon::create(2026, 4, 1, 16, 0, 0, 'Asia/Bangkok'));
@@ -331,11 +332,11 @@ class LineNotificationTest extends TestCase
         config()->set('services.line.retry_sleep_ms', 0);
 
         Http::fake([
-            'https://www.glo.or.th/api/lottery/getLatestLottery' => Http::response([], 200),
+            'https://www.glo.or.th/api/lottery/getLatestLottery*' => Http::response([], 200),
             'https://api.line.me/v2/bot/message/push' => Http::response([], 200),
         ]);
 
-        Carbon::setTestNow(Carbon::create(2026, 4, 17, 16, 20, 0, 'Asia/Bangkok'));
+        Carbon::setTestNow(Carbon::create(2026, 4, 17, 18, 0, 0, 'Asia/Bangkok'));
 
         $this->artisan('lottery:fetch-latest')
             ->assertExitCode(0);
@@ -351,7 +352,7 @@ class LineNotificationTest extends TestCase
                 && ($messages[0]['type'] ?? null) === 'text'
                 && str_contains($message, 'ยังไม่พบข้อมูลผลสลากกินแบ่งรัฐบาล')
                 && str_contains($message, 'งวดวันที่: 16/04/2026')
-                && str_contains($message, '17/04/2026 16:20');
+                && str_contains($message, '17/04/2026 18:00');
         });
 
         $this->assertDatabaseHas('lottery_results', [
@@ -392,11 +393,12 @@ class LineNotificationTest extends TestCase
         }
 
         Http::fake([
-            'https://www.glo.or.th/api/lottery/getLatestLottery' => Http::response([
+            'https://www.glo.or.th/api/lottery/getLatestLottery*' => Http::response([
                 'date' => '01/04/2026',
                 'data' => $this->completeLotteryPayload(),
             ], 200),
             'https://api.line.me/v2/bot/message/push' => Http::response([], 200),
+            'https://api.line.me/v2/bot/message/broadcast' => Http::response([], 200),
         ]);
 
         \Carbon\Carbon::setTestNow(\Carbon\Carbon::create(2026, 4, 1, 16, 20, 0, 'Asia/Bangkok'));

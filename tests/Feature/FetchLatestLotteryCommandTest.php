@@ -26,6 +26,10 @@ class FetchLatestLotteryCommandTest extends TestCase
         $this->mock(\App\Services\FacebookPagePoster::class, function ($mock) {
             $mock->shouldIgnoreMissing();
         });
+
+        $this->mock(\App\Services\LineNotifier::class, function ($mock) {
+            $mock->shouldIgnoreMissing();
+        });
     }
 
     public function test_it_fetches_and_saves_lottery_result_and_prizes(): void
@@ -33,7 +37,7 @@ class FetchLatestLotteryCommandTest extends TestCase
         Carbon::setTestNow(Carbon::create(2026, 4, 1, 16, 0, 0, 'Asia/Bangkok'));
 
         Http::fake([
-            'https://www.glo.or.th/api/lottery/getLatestLottery' => Http::response($this->completePrizePayload(), 200),
+            'https://www.glo.or.th/api/lottery/getLatestLottery*' => Http::response($this->completePrizePayload(), 200),
         ]);
 
         $this->artisan('lottery:fetch-latest', ['--force' => true])
@@ -60,7 +64,7 @@ class FetchLatestLotteryCommandTest extends TestCase
         Carbon::setTestNow(Carbon::create(2026, 4, 1, 16, 0, 0, 'Asia/Bangkok'));
 
         Http::fake([
-            'https://www.glo.or.th/api/lottery/getLatestLottery' => Http::response($this->completePrizeObjectPayload(), 200),
+            'https://www.glo.or.th/api/lottery/getLatestLottery*' => Http::response($this->completePrizeObjectPayload(), 200),
         ]);
 
         $this->artisan('lottery:fetch-latest', ['--force' => true])
@@ -82,7 +86,7 @@ class FetchLatestLotteryCommandTest extends TestCase
         Carbon::setTestNow(Carbon::create(2026, 4, 1, 16, 0, 0, 'Asia/Bangkok'));
 
         Http::fake([
-            'https://www.glo.or.th/api/lottery/getLatestLottery' => Http::response($this->completePrizePayload(), 200),
+            'https://www.glo.or.th/api/lottery/getLatestLottery*' => Http::response($this->completePrizePayload(), 200),
         ]);
 
         $this->artisan('lottery:fetch-latest', ['--force' => true])
@@ -112,7 +116,7 @@ class FetchLatestLotteryCommandTest extends TestCase
         Storage::fake('public');
 
         Http::fake([
-            'https://www.glo.or.th/api/lottery/getLatestLottery' => Http::response($this->completePrizePayload(), 200),
+            'https://www.glo.or.th/api/lottery/getLatestLottery*' => Http::response($this->completePrizePayload(), 200),
         ]);
 
         $originalPath = getenv('PATH');
@@ -143,7 +147,7 @@ class FetchLatestLotteryCommandTest extends TestCase
         Carbon::setTestNow(Carbon::create(2026, 4, 2, 16, 0, 0, 'Asia/Bangkok'));
 
         Http::fake([
-            'https://www.glo.or.th/api/lottery/getLatestLottery' => Http::response($this->completePrizePayload('02/04/2569'), 200),
+            'https://www.glo.or.th/api/lottery/getLatestLottery*' => Http::response($this->completePrizePayload('02/04/2569'), 200),
         ]);
 
         $this->artisan('lottery:fetch-latest', ['--force' => true])
@@ -168,7 +172,7 @@ class FetchLatestLotteryCommandTest extends TestCase
         ]);
 
         Http::fake([
-            'https://www.glo.or.th/api/lottery/getLatestLottery' => Http::response([], 200),
+            'https://www.glo.or.th/api/lottery/getLatestLottery*' => Http::response([], 200),
         ]);
 
         $this->artisan('lottery:fetch-latest')
@@ -177,30 +181,34 @@ class FetchLatestLotteryCommandTest extends TestCase
         Http::assertNothingSent();
     }
 
-    public function test_it_keeps_polling_through_1620_until_a_draw_is_complete(): void
+    public function test_it_keeps_polling_through_1800_until_a_draw_is_complete(): void
     {
-        Carbon::setTestNow(Carbon::create(2026, 4, 1, 16, 20, 0, 'Asia/Bangkok'));
+        Carbon::setTestNow(Carbon::create(2026, 4, 1, 18, 0, 0, 'Asia/Bangkok'));
 
         Http::fake([
-            'https://www.glo.or.th/api/lottery/getLatestLottery' => Http::response($this->completePrizePayload(), 200),
+            'https://www.glo.or.th/api/lottery/getLatestLottery*' => Http::response($this->completePrizePayload(), 200),
         ]);
 
-        $this->artisan('lottery:fetch-latest', ['--force' => true])
+        $this->artisan('lottery:fetch-latest')
             ->assertExitCode(0);
 
         Http::assertSentCount(1);
+        Http::assertSent(function (\Illuminate\Http\Client\Request $request): bool {
+            return str_starts_with($request->url(), 'https://www.glo.or.th/api/lottery/getLatestLottery?_t=')
+                && $request->hasHeader('Cache-Control', 'no-cache');
+        });
         $this->assertDatabaseHas('lottery_results', [
             'draw_date' => '2026-04-01',
             'is_complete' => 1,
         ]);
     }
 
-    public function test_it_stops_polling_after_1620(): void
+    public function test_it_stops_polling_after_1800(): void
     {
-        Carbon::setTestNow(Carbon::create(2026, 4, 1, 16, 25, 0, 'Asia/Bangkok'));
+        Carbon::setTestNow(Carbon::create(2026, 4, 1, 18, 5, 0, 'Asia/Bangkok'));
 
         Http::fake([
-            'https://www.glo.or.th/api/lottery/getLatestLottery' => Http::response($this->completePrizePayload(), 200),
+            'https://www.glo.or.th/api/lottery/getLatestLottery*' => Http::response($this->completePrizePayload(), 200),
         ]);
 
         $this->artisan('lottery:fetch-latest')
@@ -217,7 +225,7 @@ class FetchLatestLotteryCommandTest extends TestCase
         Carbon::setTestNow(Carbon::create(2026, 4, 2, 15, 45, 0, 'Asia/Bangkok'));
 
         Http::fake([
-            'https://www.glo.or.th/api/lottery/getLatestLottery' => Http::response($this->completePrizePayload('01/04/2569'), 200),
+            'https://www.glo.or.th/api/lottery/getLatestLottery*' => Http::response($this->completePrizePayload('01/04/2569'), 200),
         ]);
 
         $this->artisan('lottery:fetch-latest', ['--force' => true])
@@ -236,7 +244,7 @@ class FetchLatestLotteryCommandTest extends TestCase
         Carbon::setTestNow(Carbon::create(2026, 4, 17, 15, 45, 0, 'Asia/Bangkok'));
 
         Http::fake([
-            'https://www.glo.or.th/api/lottery/getLatestLottery' => Http::response([], 200),
+            'https://www.glo.or.th/api/lottery/getLatestLottery*' => Http::response([], 200),
         ]);
 
         $this->artisan('lottery:fetch-latest', ['--force' => true])
@@ -272,7 +280,7 @@ class FetchLatestLotteryCommandTest extends TestCase
         ]);
 
         Http::fake([
-            'https://www.glo.or.th/api/lottery/getLatestLottery' => Http::response($this->completePrizePayload('01/04/2569'), 200),
+            'https://www.glo.or.th/api/lottery/getLatestLottery*' => Http::response($this->completePrizePayload('01/04/2569'), 200),
         ]);
 
         $this->artisan('lottery:fetch-latest')
@@ -290,7 +298,7 @@ class FetchLatestLotteryCommandTest extends TestCase
         Carbon::setTestNow(Carbon::create(2026, 4, 1, 16, 0, 0, 'Asia/Bangkok'));
 
         Http::fake([
-            'https://www.glo.or.th/api/lottery/getLatestLottery' => Http::response([
+            'https://www.glo.or.th/api/lottery/getLatestLottery*' => Http::response([
                 'date' => '01/04/2569',
                 'data' => [
                     ['name' => 'รางวัลที่ 1', 'number' => '123456'],
@@ -328,7 +336,7 @@ class FetchLatestLotteryCommandTest extends TestCase
         $this->seedPrizes($result);
 
         Http::fake([
-            'https://www.glo.or.th/api/lottery/getLatestLottery' => Http::response([
+            'https://www.glo.or.th/api/lottery/getLatestLottery*' => Http::response([
                 'date' => '01/04/2569',
                 'data' => [
                     ['name' => 'รางวัลที่ 1', 'number' => '654321'],
@@ -441,7 +449,7 @@ class FetchLatestLotteryCommandTest extends TestCase
         Carbon::setTestNow(Carbon::create(2026, 4, 1, 16, 0, 0, 'Asia/Bangkok'));
 
         Http::fake([
-            'https://www.glo.or.th/api/lottery/getLatestLottery' => Http::response($this->completePrizePayload(), 200),
+            'https://www.glo.or.th/api/lottery/getLatestLottery*' => Http::response($this->completePrizePayload(), 200),
         ]);
 
         $customTitle = 'พาดหัวที่แอดมินเขียนเอง';
@@ -475,7 +483,7 @@ class FetchLatestLotteryCommandTest extends TestCase
         Carbon::setTestNow(Carbon::create(2026, 4, 1, 16, 0, 0, 'Asia/Bangkok'));
 
         Http::fake([
-            'https://www.glo.or.th/api/lottery/getLatestLottery' => Http::response($this->completePrizePayload(), 200),
+            'https://www.glo.or.th/api/lottery/getLatestLottery*' => Http::response($this->completePrizePayload(), 200),
         ]);
 
         // Auto-generated bodies start with this prefix and remain refreshable.
@@ -511,7 +519,7 @@ class FetchLatestLotteryCommandTest extends TestCase
         $this->seedPrizes($result);
 
         Http::fake([
-            'https://www.glo.or.th/api/lottery/getLatestLottery' => Http::response($this->completePrizePayload(), 200),
+            'https://www.glo.or.th/api/lottery/getLatestLottery*' => Http::response($this->completePrizePayload(), 200),
         ]);
 
         $this->artisan('lottery:fetch-latest', ['--force' => true])
@@ -524,7 +532,7 @@ class FetchLatestLotteryCommandTest extends TestCase
         Carbon::setTestNow(Carbon::create(2026, 4, 1, 16, 0, 0, 'Asia/Bangkok'));
 
         Http::fake([
-            'https://www.glo.or.th/api/lottery/getLatestLottery' => Http::response([
+            'https://www.glo.or.th/api/lottery/getLatestLottery*' => Http::response([
                 'date' => '01/04/2569',
                 'data' => [
                     ['name' => 'รางวัลที่ 1', 'number' => '123456'],
@@ -545,11 +553,12 @@ class FetchLatestLotteryCommandTest extends TestCase
         config()->set('services.line.group_id', '');
         config()->set('services.line.groups.lottery', '');
 
-        // Bind real LineLotteryNotifier for this test so sendCompleted returns null due to missing config
+        // Bind real LineLotteryNotifier & LineNotifier for this test so sendCompleted returns null due to missing config
         $this->app->forgetInstance(\App\Services\LineLotteryNotifier::class);
+        $this->app->forgetInstance(\App\Services\LineNotifier::class);
 
         Http::fake([
-            'https://www.glo.or.th/api/lottery/getLatestLottery' => Http::response($this->completePrizePayload(), 200),
+            'https://www.glo.or.th/api/lottery/getLatestLottery*' => Http::response($this->completePrizePayload(), 200),
         ]);
 
         $this->artisan('lottery:fetch-latest', ['--force' => true])
